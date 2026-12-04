@@ -8,10 +8,28 @@
 </head>
 <body>
 <canvas id="view"></canvas>
+<div id="flare"><i></i><i></i><i></i><i></i></div>
 
 <section id="menu" class="screen">
   <h1>SANDBOX</h1>
-  <button class="btn big" id="btnMulti">Multiplayer</button>
+  <div id="menuButtons">
+    <button class="btn big" id="btnMulti">Multiplayer</button>
+    <button class="btn alt" id="btnSettings">Setting</button>
+  </div>
+</section>
+
+<section id="settings" class="screen hidden">
+  <div class="card">
+    <h2>Setting</h2>
+    <h3>Grafik</h3>
+    <div class="row" id="quality">
+      <button class="btn alt" data-q="low">Low</button>
+      <button class="btn alt" data-q="medium">Medium</button>
+      <button class="btn alt" data-q="high">High</button>
+    </div>
+    <p id="qualityInfo"></p>
+    <button class="btn alt" id="btnSettingsBack">Kembali</button>
+  </div>
 </section>
 
 <section id="rooms" class="screen hidden">
