@@ -1,0 +1,25 @@
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#8fd0ff;font-family:system-ui,sans-serif;color:#fff;touch-action:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hidden{display:none!important}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8vh;padding:12px}
+#menu h1{font-size:clamp(48px,12vw,110px);letter-spacing:.08em;text-shadow:0 6px 0 #1d4ed8,0 10px 24px #0006;position:absolute;top:10vh}
+.card{width:min(420px,100%);max-height:100%;overflow-y:auto;touch-action:pan-y;background:#0f172ae0;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.card>*{flex-shrink:0}
+.row{display:flex;gap:8px}.row input{flex:1;min-width:0}
+input{font-size:16px;padding:11px;border-radius:10px;border:0;width:100%}
+.btn{font:700 15px system-ui;color:#fff;background:#2563eb;border:0;border-radius:10px;padding:12px 16px;white-space:nowrap}
+.btn:disabled{opacity:.5}.alt{background:#475569}.big{font-size:24px;padding:18px 48px;box-shadow:0 6px 0 #1e3a8a}.small{padding:9px 13px;font-size:14px}
+#status{min-height:1.2em;color:#fde68a;font-size:14px}
+#roomList{display:flex;flex-direction:column;gap:6px;font-size:14px}
+#topLeft,#topRight{position:fixed;top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center}
+#topLeft{left:max(10px,env(safe-area-inset-left))}#topRight{right:max(10px,env(safe-area-inset-right))}
+#roomCode{background:#0f172ab0;padding:8px 10px;border-radius:10px;font-weight:700}
+.panel{position:fixed;top:58px;background:#0f172ad0;border-radius:12px;padding:10px;font-size:14px;z-index:2}
+#chat{left:10px;width:min(320px,70vw)}
+#log{height:min(180px,32vh);overflow-y:auto;touch-action:pan-y;margin-bottom:8px;word-break:break-word;user-select:text}
+#players{right:10px;min-width:160px;max-height:60vh;overflow-y:auto;touch-action:pan-y}
+#toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);text-shadow:0 1px 4px #000;text-align:center;pointer-events:none}
+#joy{position:fixed;left:calc(24px + env(safe-area-inset-left));bottom:24px;width:130px;height:130px;border-radius:50%;background:#0004;border:2px solid #fff8;touch-action:none}
+#knob{position:absolute;left:37px;top:37px;width:52px;height:52px;border-radius:50%;background:#fffc;pointer-events:none}
+#jump{position:fixed;right:calc(28px + env(safe-area-inset-right));bottom:32px;width:92px;height:92px;border-radius:50%;border:2px solid #fff8;background:#2563ebcc;color:#fff;font:700 18px system-ui;touch-action:none;user-select:none}
