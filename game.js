@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var $ = function (i) { return document.getElementById(i); };
-  if (!window.THREE || !window.Net) { document.body.textContent = 'Gagal memuat game. Cek internet lalu muat ulang.'; return; }
-  var T = THREE, Net = window.Net, LIMIT = 95;
+  if (!window.THREE || !window.Net || !window.Models) { document.body.textContent = 'Gagal memuat game. Cek internet lalu muat ulang.'; return; }
+  var T = THREE, Net = window.Net, Models = window.Models, LIMIT = 95;
   var COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#14b8a6','#f97316','#84cc16','#06b6d4'];
 
   var renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true });
@@ -33,12 +33,14 @@
   for (var i = 0; i < pos.count; i++) {
     var gx = pos.getX(i), gz = pos.getZ(i), gh = height(gx, gz);
     pos.setY(i, gh);
-    c.setHSL(0.27 + Math.sin(gx * 0.2 + gz * 0.13) * 0.015, 0.5, 0.38 + gh * 0.018);
+    c.setHSL(0.26 + Math.sin(gx * 0.2 + gz * 0.13) * 0.018, 0.5, 0.42 + gh * 0.016 + Math.sin(gx * 0.55) * Math.cos(gz * 0.47) * 0.025);
     cols.push(c.r, c.g, c.b);
   }
   ground.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
   ground.computeVertexNormals();
-  scene.add(new T.Mesh(ground, new T.MeshLambertMaterial({ vertexColors: true })));
+  var groundMat = Models.material(0xffffff, 'grass', { vertexColors: true });
+  groundMat.map.repeat.set(70, 70);
+  scene.add(new T.Mesh(ground, groundMat));
 
   var seed = 7;
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
@@ -48,99 +50,11 @@
     if (Math.abs(x) > 9 && (Math.abs(x) > 36 || Math.abs(z) > 60)) trees.push({ x: x, z: z, s: 0.7 + rnd() * 0.9 });
   }
   var dummy = new T.Object3D();
-  function instanced(geo, color, y) {
-    var m = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ color: color, flatShading: true }), trees.length);
-    trees.forEach(function (t, n) {
-      dummy.position.set(t.x, height(t.x, t.z) + y * t.s, t.z);
-      dummy.scale.setScalar(t.s); dummy.rotation.y = n; dummy.updateMatrix();
-      m.setMatrixAt(n, dummy.matrix);
-    });
-    m.frustumCulled = false; scene.add(m);
-  }
-  instanced(new T.CylinderGeometry(0.28, 0.4, 2.4, 6), 0x7c4a24, 1.1);
-  instanced(new T.ConeGeometry(1.8, 2.8, 7), 0x2f7d32, 3.2);
-  instanced(new T.ConeGeometry(1.3, 2.2, 7), 0x43a047, 4.4);
+  Models.plantTrees(scene, trees, height);
 
-  /* ---- Desa: jalan, jalan setapak, rumah, toko ---- */
+  /* ---- Desa (model ada di models.js) ---- */
   var solids = []; // kotak tabrakan {x, z, hw, hd, h}
-  var unit = new T.BoxGeometry(1, 1, 1), mats = {};
-  var roofGeo = new T.ConeGeometry(Math.SQRT1_2, 1, 4); roofGeo.rotateY(Math.PI / 4);
-  function mat(c) { return mats[c] || (mats[c] = new T.MeshLambertMaterial({ color: c, flatShading: true })); }
-  function part(geo, c, x, y, z, w, h, d) {
-    var m = new T.Mesh(geo, mat(c)); m.position.set(x, y, z); m.scale.set(w, h, d); scene.add(m); return m;
-  }
-  function block(c, x, y, z, w, h, d) { return part(unit, c, x, y, z, w, h, d); }
-  function solid(x, z, w, d, h) { solids.push({ x: x, z: z, hw: w / 2, hd: d / 2, h: h }); }
-
-  // Jalan 2 jalur + trotoar + marka
-  block(0x3f434a, 0, -0.04, 0, 9, 0.18, 220);
-  [-5.2, 5.2].forEach(function (x) { block(0xb8b2a7, x, -0.02, 0, 1.4, 0.18, 220); });
-  [-4.1, 4.1].forEach(function (x) { block(0xf1f5f9, x, 0.06, 0, 0.15, 0.02, 220); });
-  for (var rz = -96; rz <= 96; rz += 6) block(0xfacc15, 0, 0.06, rz, 0.22, 0.02, 3);
-  for (var zc = -3.6; zc <= 3.6; zc += 1.2) block(0xf8fafc, zc, 0.07, 16, 0.6, 0.02, 3); // zebra cross
-
-  function sign(text, bg, x, y, z, ry) {
-    var cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
-    var g = cv.getContext('2d');
-    g.fillStyle = bg; g.fillRect(0, 0, 512, 128);
-    g.fillStyle = '#fff'; g.font = 'bold 60px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(text, 256, 66, 480);
-    var m = new T.Mesh(new T.PlaneGeometry(5, 1.25), new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv) }));
-    m.position.set(x, y, z); m.rotation.y = ry; scene.add(m);
-  }
-  // side: -1 kiri jalan, 1 kanan jalan. Pintu selalu menghadap jalan.
-  function building(side, z, wall, roof, shop, awning) {
-    var x = side * 17, w = 8, d = shop ? 9 : 7.5, h = shop ? 4.2 : 3.6, fx = x - side * w / 2;
-    block(wall, x, h / 2, z, w, h, d); solid(x, z, w, d, h + 2);
-    block(0x6b4423, fx - side * 0.05, 1.15, z, 0.14, 2.3, 1.4); // pintu
-    [-2.4, 2.4].forEach(function (o) {
-      block(0xffffff, fx - side * 0.04, 1.9, z + o, 0.1, 1.5, 1.7);
-      block(0x7dd3fc, fx - side * 0.08, 1.9, z + o, 0.1, 1.2, 1.4);
-    });
-    if (shop) {
-      block(roof, x, h + 0.2, z, w + 0.5, 0.4, d + 0.5);
-      block(awning, fx - side * 0.7, 2.85, z, 1.4, 0.16, d);
-      sign(shop, '#1e293b', fx - side * 0.09, 3.65, z, -side * Math.PI / 2);
-    } else {
-      part(roofGeo, roof, x, h + 1.3, z, w + 1.2, 2.6, d + 1.2);
-      block(0x7f1d1d, x + 2, h + 1.5, z + 1.5, 0.7, 1.8, 0.7); // cerobong
-      // pagar depan, dengan celah di jalan setapak
-      for (var fz = -4.5; fz <= 4.5; fz += 0.9) if (Math.abs(fz) > 1.2) block(0xf5f5f4, side * 9, 0.45, z + fz, 0.14, 0.9, 0.3);
-      [-2.85, 2.85].forEach(function (o) { block(0xf5f5f4, side * 9, 0.6, z + o, 0.08, 0.12, 3.3); solid(side * 9, z + o, 0.2, 3.4, 0.9); });
-    }
-    var from = 5.9, to = Math.abs(fx); // jalan setapak dari trotoar ke pintu
-    block(0xc2a878, side * (from + to) / 2, 0.01, z, to - from, 0.1, 1.5);
-  }
-  building(-1, -46, 0xfde68a, 0xb91c1c);
-  building(-1, -30, 0xbae6fd, 0x1d4ed8);
-  building(-1, -12, 0xfef3c7, 0x334155, 'WARUNG BU SARI', 0xdc2626);
-  building(-1, 6, 0xfbcfe8, 0x9a3412);
-  building(-1, 24, 0xbbf7d0, 0x854d0e);
-  building(-1, 42, 0xfed7aa, 0x7c2d12);
-  building(1, -42, 0xe9d5ff, 0x6b21a8);
-  building(1, -24, 0xf1f5f9, 0x334155, 'TOKO MAJU JAYA', 0x2563eb);
-  building(1, -4, 0xfecaca, 0x991b1b);
-  building(1, 24, 0xfef9c3, 0x334155, 'KEDAI KOPI', 0x15803d);
-  building(1, 44, 0xccfbf1, 0x0f766e);
-
-  // Jalan setapak belakang rumah + penghubung ke sawah
-  [-27, 27].forEach(function (x) { block(0xc2a878, x, -0.01, 0, 1.6, 0.1, 108); });
-  block(0xc2a878, 16.4, 0.01, 12, 21, 0.1, 1.6);
-  block(0xc2a878, -16.4, 0.01, -21, 21, 0.1, 1.6);
-
-  // Sawah
-  [-34, -18, -2, 14, 30, 46].forEach(function (z) {
-    block(0x8b6b3d, 32.4, -0.02, z, 7, 0.14, 13);
-    for (var r = -2.4; r <= 2.4; r += 1.2) block(0xa3d147, 32.4 + r, 0.2, z, 0.4, 0.35, 12);
-  });
-  // Sumur dan lampu jalan
-  part(new T.CylinderGeometry(1, 1, 1, 10), 0x9ca3af, 12, 0.5, 12 - 4, 1.2, 1, 1.2);
-  part(roofGeo, 0x92400e, 12, 2.7, 8, 3, 1, 3);
-  [-1, 1].forEach(function (o) { block(0x6b4423, 12 + o, 1.5, 8, 0.18, 2.2, 0.18); });
-  solid(12, 8, 2.4, 2.4, 1.2);
-  for (var lz = -52; lz <= 52; lz += 17) [-6.3, 6.3].forEach(function (x) {
-    block(0x374151, x, 1.9, lz, 0.18, 3.8, 0.18); block(0xfef08a, x, 3.9, lz, 0.5, 0.35, 0.5); solid(x, lz, 0.2, 0.2, 4);
-  });
+  Models.village(scene, function (x, z, w, d, h) { solids.push({ x: x, z: z, hw: w / 2, hd: d / 2, h: h }); });
 
   // Apakah titik (x,z) berada di dalam benda padat
   function hit(x, y, z, pad) {
@@ -151,15 +65,7 @@
     return false;
   }
 
-  /* ---- Avatar low-poly ala blok ---- */
-  function box(w, h, d, color) {
-    return new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshLambertMaterial({ color: color }));
-  }
-  function limb(parent, x, y, w, h, color) {
-    var pivot = new T.Group(), m = box(w, h, w, color);
-    pivot.position.set(x, y, 0); m.position.y = -h / 2; pivot.add(m); parent.add(pivot);
-    return pivot;
-  }
+  /* ---- Karakter ---- */
   function label(text) {
     var cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
     var g = cv.getContext('2d');
@@ -171,15 +77,9 @@
     return s;
   }
   function avatar(color, name) {
-    var g = new T.Group(), skin = 0xf5c99b;
-    var torso = box(0.9, 0.95, 0.46, color); torso.position.y = 1.45; g.add(torso);
-    var head = box(0.58, 0.58, 0.58, skin); head.position.y = 2.22; g.add(head);
-    [-0.13, 0.13].forEach(function (ex) { var e = box(0.08, 0.1, 0.02, 0x111111); e.position.set(ex, 2.27, 0.3); g.add(e); });
-    var u = { phase: 0,
-      armL: limb(g, -0.64, 1.9, 0.32, 0.92, color), armR: limb(g, 0.64, 1.9, 0.32, 0.92, color),
-      legL: limb(g, -0.23, 0.98, 0.42, 0.98, 0x1f2937), legR: limb(g, 0.23, 0.98, 0.42, 0.98, 0x1f2937) };
+    var g = Models.human(color, Math.max(0, COLORS.indexOf(color))); // tampilan sama di semua HP
     if (name) g.add(label(name));
-    g.userData = u; scene.add(g);
+    scene.add(g);
     g.traverse(function (o) { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
     return g;
   }
@@ -191,20 +91,7 @@
       if (o.geometry && o.isMesh) o.geometry.dispose();
     });
   }
-  // anim: 0 idle, 1 jalan, 2 lari, 3 lompat
-  function animate(g, anim, dt, t) {
-    var u = g.userData, a = 0, b = 0, arm;
-    if (anim === 1 || anim === 2) {
-      u.phase += dt * (anim === 2 ? 13 : 8);
-      b = Math.sin(u.phase) * (anim === 2 ? 1.1 : 0.65); a = -b;
-      u.legL.rotation.x = b; u.legR.rotation.x = -b;
-      u.armL.rotation.x = a; u.armR.rotation.x = -a;
-    } else {
-      arm = anim === 3 ? -2.7 : Math.sin(t * 2) * 0.06;
-      u.armL.rotation.x = u.armR.rotation.x = arm;
-      u.legL.rotation.x = anim === 3 ? 0.5 : 0; u.legR.rotation.x = anim === 3 ? -0.35 : 0;
-    }
-  }
+  var animate = Models.animate;
 
   /* ---- Bubble chat di atas kepala ---- */
   function removeBubble(g) {
@@ -405,7 +292,7 @@
   var sunView = new T.Vector3(0.35, 0.25, 0.9).normalize(); // arah matahari di langit
 
   // Bayangan: semua mesh di dunia
-  scene.traverse(function (o) { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  scene.traverse(function (o) { if (o.isMesh && !o.userData.noShadow) o.castShadow = o.receiveShadow = true; });
   scene.add(sun.target);
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   var sc = sun.shadow.camera;
@@ -436,7 +323,7 @@
 
   // Rumput dan bunga (di luar jalan, rumah, dan sawah)
   function plants(geo, color, count, y) {
-    var m = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ color: color, flatShading: true }), count), n = 0;
+    var m = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ color: color, side: T.DoubleSide }), count), n = 0;
     while (n < count) {
       var px = rnd() * 130 - 65, pz = rnd() * 160 - 80, ax = Math.abs(px);
       if (!((ax > 9.4 && ax < 12.4) || ax > 37 || Math.abs(pz) > 63)) continue;
@@ -446,7 +333,7 @@
     m.frustumCulled = false; m.receiveShadow = true; scene.add(m);
     return m;
   }
-  var grass = plants(new T.ConeGeometry(0.18, 0.5, 4), 0x4d9a32, 1400, 0.2);
+  var grass = plants(Models.grassTuft(), 0x62a83a, 1400, 0.2);
   var flowers = [0xf472b6, 0xfacc15, 0xffffff].map(function (col) { return plants(new T.SphereGeometry(0.13, 5, 4), col, 120, 0.25); });
 
   function applyQuality(name) {
