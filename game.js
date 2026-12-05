@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var $ = function (i) { return document.getElementById(i); };
-  if (!window.THREE || !window.Net || !window.Models) { document.body.textContent = 'Gagal memuat game. Cek internet lalu muat ulang.'; return; }
-  var T = THREE, Net = window.Net, Models = window.Models, LIMIT = 95;
+  if (!window.THREE || !window.Net || !window.Models || !window.Farm) { document.body.textContent = 'Gagal memuat game. Cek internet lalu muat ulang.'; return; }
+  var T = THREE, Net = window.Net, Models = window.Models, LIMIT = 205;
   var COLORS = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#14b8a6','#f97316','#84cc16','#06b6d4'];
 
   var renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true });
@@ -11,7 +11,7 @@
   var scene = new T.Scene();
   scene.background = new T.Color(0x8fd0ff);
   scene.fog = new T.Fog(0x8fd0ff, 60, 170);
-  var camera = new T.PerspectiveCamera(60, 1, 0.5, 400);
+  var camera = new T.PerspectiveCamera(60, 1, 0.5, 1000);
   scene.add(new T.HemisphereLight(0xffffff, 0x4d7c3a, 0.85));
   var sun = new T.DirectionalLight(0xffffff, 0.6); sun.position.set(30, 50, 20); scene.add(sun);
   function resize() {
@@ -23,11 +23,12 @@
   /* ---- Dunia (deterministik, jadi sama di semua perangkat) ---- */
   function height(x, z) {
     var h = Math.sin(x * 0.07) * Math.cos(z * 0.06) * 2.6 + Math.sin((x + z) * 0.031) * 2;
-    var d = Math.min(Math.max(Math.abs(x) - 36, Math.abs(z) - 62), Math.abs(x) - 10); // desa & jalan datar
+    var d = Math.min(Math.max(Math.abs(x) - 36, Math.abs(z) - 128), Math.abs(x) - 10); // desa & jalan datar
+    d = Math.min(d, Math.max(Math.abs(x) - 130, Math.abs(z) - 62)); // area sawah
     var f = Math.min(1, Math.max(0, d / 18));
     return h * f;
   }
-  var ground = new T.PlaneGeometry(220, 220, 110, 110);
+  var ground = new T.PlaneGeometry(440, 440, 200, 200);
   ground.rotateX(-Math.PI / 2);
   var pos = ground.attributes.position, cols = [], c = new T.Color();
   for (var i = 0; i < pos.count; i++) {
@@ -39,18 +40,18 @@
   ground.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
   ground.computeVertexNormals();
   var groundMat = Models.material(0xffffff, 'grass', { vertexColors: true });
-  groundMat.map.repeat.set(70, 70);
+  groundMat.map.repeat.set(140, 140);
   scene.add(new T.Mesh(ground, groundMat));
 
   var seed = 7;
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
   var trees = [];
-  while (trees.length < 260) {
-    var x = rnd() * 200 - 100, z = rnd() * 200 - 100;
-    if (Math.abs(x) > 9 && (Math.abs(x) > 36 || Math.abs(z) > 60)) trees.push({ x: x, z: z, s: 0.7 + rnd() * 0.9 });
+  while (trees.length < 850) {
+    var x = rnd() * 424 - 212, z = rnd() * 424 - 212;
+    if (Math.abs(x) > 9 && (Math.abs(x) > 39 || Math.abs(z) > 128) && !(Math.abs(x) < 134 && Math.abs(z) < 66)) trees.push({ x: x, z: z, s: 0.7 + rnd() * 0.9 });
   }
   var dummy = new T.Object3D();
-  Models.plantTrees(scene, trees, height);
+  var treeChunks = Models.plantTrees(scene, trees, height);
 
   /* ---- Desa (model ada di models.js) ---- */
   var solids = []; // kotak tabrakan {x, z, hw, hd, h}
@@ -171,6 +172,8 @@
   addEventListener('keyup', function (e) { keys[e.code] = false; });
   addEventListener('blur', function () { keys = {}; resetJoy(); });
 
+  var farm; // dibuat setelah fungsi toast tersedia
+
   /* ---- UI ---- */
   function show(which) {
     ['menu', 'settings', 'rooms', 'hud'].forEach(function (n) { $(n).classList.toggle('hidden', n !== which); });
@@ -181,6 +184,7 @@
   }
   var toastTimer;
   function toast(msg) { $('toast').textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(function () { $('toast').textContent = ''; }, 3500); }
+  farm = window.Farm.create({ scene: scene, toast: toast });
   function busy(b) { $('btnCreate').disabled = $('btnJoin').disabled = $('btnBack').disabled = b; }
   function enter(code) {
     playing = true;
@@ -201,7 +205,9 @@
     try { localStorage.setItem('sandboxName', name); } catch (e) {}
     busy(true); $('status').textContent = 'Menghubungkan...';
     var p;
-    try { p = creating ? Net.create(name, myColor) : Net.join(code, name, myColor); }
+    try { p = farm.login(name, $('pass').value).then(function () {
+        return creating ? Net.create(name, myColor) : Net.join(code, name, myColor);
+      }); }
     catch (e) { p = Promise.reject(e); }
     p.then(function (c) { $('status').textContent = ''; enter(c); })
      .catch(function (e) { $('status').textContent = e.message; })
@@ -216,12 +222,13 @@
   $('btnJoin').onclick = function () { go(false); };
   $('btnLeave').onclick = function () {
     Net.leave(); playing = false; roster = [];
+    farm.reset();
     others.forEach(function (o) { drop(o.g); }); others.clear();
     if (me) drop(me); me = null; resetJoy(); keys = {};
     show('rooms'); Net.startLobby();
   };
   $('btnChat').onclick = function () { $('chat').classList.toggle('hidden'); $('btnChat').textContent = 'Chat'; };
-  $('btnPlayers').onclick = function () { $('players').classList.toggle('hidden'); };
+  $('btnPlayers').onclick = function () { syncPlayers(roster); $('players').classList.toggle('hidden'); };
   function addChat(name, text, color) {
     var log = $('log'), d = line(log, '', null), b = document.createElement('b');
     b.textContent = name + ': '; b.style.color = color; d.appendChild(b); d.appendChild(document.createTextNode(text));
@@ -247,7 +254,8 @@
     var seen = {};
     list.forEach(function (p, n) {
       seen[p.id] = true;
-      line(el, p.name + (p.id === Net.id ? ' (kamu)' : '') + (n === 0 ? ' - host' : ''), safeColor(p.color));
+      var coins = p.id === Net.id ? farm.money() : (others.get(p.id) || {}).coins || 0;
+      line(el, p.name + (p.id === Net.id ? ' (kamu)' : '') + (n === 0 ? ' - host' : '') + ' · Rp ' + coins.toLocaleString('id-ID'), safeColor(p.color));
       if (p.id !== Net.id && !others.has(p.id)) {
         var g = avatar(safeColor(p.color), p.name); g.visible = false;
         others.set(p.id, { g: g, target: new T.Vector3(), ry: 0, anim: 0, name: p.name, color: safeColor(p.color) });
@@ -262,6 +270,7 @@
     var o = others.get(s.id);
     if (!o || ![s.x, s.y, s.z, s.r].every(Number.isFinite)) return;
     o.target.set(s.x, s.y, s.z); o.ry = s.r; o.anim = s.a | 0;
+    o.coins = Math.max(0, Math.floor(+s.c) || 0);
     if (!o.g.visible) { o.g.position.copy(o.target); o.g.visible = true; }
   };
   Net.on.chat = function (m) {
@@ -285,8 +294,8 @@
   /* ---- Grafik: Low / Medium / High ---- */
   var QUALITY = {
     low:    { ratio: 1,   shadow: 0,    sky: false, flare: false, plants: 0,    fog: 130, info: 'Paling ringan: tanpa bayangan dan efek.' },
-    medium: { ratio: 1.5, shadow: 1024, sky: true,  flare: false, plants: 350,  fog: 170, info: 'Bayangan, langit gradasi, matahari, awan, rumput.' },
-    high:   { ratio: 2,   shadow: 2048, sky: true,  flare: true,  plants: 1400, fog: 230, info: 'Bayangan halus, sunflare, rumput dan bunga lebat. Untuk HP kencang.' }
+    medium: { ratio: 1.5, shadow: 1024, sky: true,  flare: false, plants: 800,  fog: 170, info: 'Bayangan, langit gradasi, matahari, awan, rumput.' },
+    high:   { ratio: 2,   shadow: 2048, sky: true,  flare: true,  plants: 3000, fog: 230, info: 'Bayangan halus, sunflare, rumput dan bunga lebat. Untuk HP kencang.' }
   };
   var quality = 'medium', gfx;
   var sunView = new T.Vector3(0.35, 0.25, 0.9).normalize(); // arah matahari di langit
@@ -300,7 +309,7 @@
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
 
   // Langit gradasi, matahari, awan (mengikuti kamera)
-  var sky = new T.Group(); scene.add(sky);
+  var sky = new T.Group(); sky.scale.setScalar(2.2); scene.add(sky); // di luar gunung
   var dome = new T.SphereGeometry(330, 24, 16), dp = dome.attributes.position, dc = [];
   var top = new T.Color(0x3b82d6), low = new T.Color(0xcfeaff), mix = new T.Color();
   for (var v = 0; v < dp.count; v++) {
@@ -325,16 +334,16 @@
   function plants(geo, color, count, y) {
     var m = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ color: color, side: T.DoubleSide }), count), n = 0;
     while (n < count) {
-      var px = rnd() * 130 - 65, pz = rnd() * 160 - 80, ax = Math.abs(px);
-      if (!((ax > 9.4 && ax < 12.4) || ax > 37 || Math.abs(pz) > 63)) continue;
+      var px = rnd() * 130 - 65, pz = rnd() * 320 - 160;
+      if (Models.paved(px, pz) || (Math.abs(px) > 43 && Math.abs(pz) < 62)) continue;
       dummy.position.set(px, height(px, pz) + y, pz); dummy.scale.setScalar(0.7 + rnd() * 0.8);
       dummy.rotation.y = rnd() * 6; dummy.updateMatrix(); m.setMatrixAt(n++, dummy.matrix);
     }
     m.frustumCulled = false; m.receiveShadow = true; scene.add(m);
     return m;
   }
-  var grass = plants(Models.grassTuft(), 0x62a83a, 1400, 0.2);
-  var flowers = [0xf472b6, 0xfacc15, 0xffffff].map(function (col) { return plants(new T.SphereGeometry(0.13, 5, 4), col, 120, 0.25); });
+  var grass = plants(Models.grassTuft(), 0x62a83a, 3000, 0.2);
+  var flowers = [0xf472b6, 0xfacc15, 0xffffff].map(function (col) { return plants(new T.SphereGeometry(0.13, 5, 4), col, 260, 0.25); });
 
   function applyQuality(name) {
     quality = QUALITY[name] ? name : 'medium'; gfx = QUALITY[quality];
@@ -347,7 +356,7 @@
     sun.color.set(gfx.sky ? 0xfff0d0 : 0xffffff); sun.intensity = gfx.sky ? 0.75 : 0.6;
     scene.fog.far = gfx.fog; scene.fog.color.set(gfx.sky ? 0xcfeaff : 0x8fd0ff);
     grass.count = gfx.plants; grass.visible = gfx.plants > 0;
-    flowers.forEach(function (f) { f.visible = gfx.plants > 0; f.count = quality === 'high' ? 120 : 35; });
+    flowers.forEach(function (f) { f.visible = gfx.plants > 0; f.count = quality === 'high' ? 260 : 80; });
     if (!gfx.flare) $('flare').style.opacity = 0;
     Array.prototype.forEach.call($('quality').children, function (b) { b.classList.toggle('active', b.getAttribute('data-q') === quality); });
     $('qualityInfo').textContent = gfx.info;
@@ -366,6 +375,10 @@
     sun.target.position.copy(focus);
     sun.position.set(focus.x + 22, focus.y + 40, focus.z + 55);
     sky.position.copy(camera.position);
+    treeChunks.forEach(function (c) { // sembunyikan petak pohon yang sudah tertutup kabut
+      var near = Math.hypot(c.x - camera.position.x, c.z - camera.position.z) < gfx.fog + 78;
+      c.meshes.forEach(function (m) { m.visible = near; });
+    });
     if (!gfx.flare) return;
     camera.updateMatrixWorld();
     camera.getWorldDirection(forward);
@@ -412,6 +425,7 @@
     else grounded = false;
     if (!grounded) anim = 3;
     animate(me, anim, dt, t);
+    farm.update(p, dt);
 
     others.forEach(function (o) {
       var k = Math.min(1, dt * 12);
@@ -422,7 +436,7 @@
     // Kirim hanya saat berubah (maks 10x/detik) + keepalive tiap 2 detik, agar hemat kuota.
     var now = performance.now();
     if (now - lastSend >= 100) {
-      var s = { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +me.rotation.y.toFixed(2), a: anim };
+      var s = { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +me.rotation.y.toFixed(2), a: anim, c: farm.money() };
       var key = JSON.stringify(s);
       if ((key !== lastSent || now - lastForce > 2000) && Net.send('state', s)) { lastSent = key; lastForce = now; }
       lastSend = now;

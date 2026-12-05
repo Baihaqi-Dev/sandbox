@@ -278,24 +278,48 @@
     return [broad.build(), pine.build(), palm.build()];
   }
 
-  /** trees: [{x, z, s}]. Dipasang sebagai InstancedMesh per jenis pohon. */
+  /**
+   * trees: [{x, z, s}]. Pohon dikelompokkan per petak 110 m, agar petak yang jauh atau
+   * di luar layar tidak digambar. Mengembalikan daftar petak { x, z, meshes }.
+   */
   function plantTrees(scene, trees, height) {
+    const SIZE = 110;
     const dummy = new T.Object3D();
-    treeModels().forEach((parts, type) => {
-      const mine = trees.map((t, n) => [t, n]).filter(([, n]) => [0, 1, 0, 1, 2][n % 5] === type);
-      parts.forEach(([geometry, mat]) => {
-        const mesh = new T.InstancedMesh(geometry, mat, mine.length);
-        mine.forEach(([t, n], i) => {
-          dummy.position.set(t.x, height(t.x, t.z) - 0.1, t.z);
-          dummy.scale.setScalar(t.s);
-          dummy.rotation.y = n;
-          dummy.updateMatrix();
-          mesh.setMatrixAt(i, dummy.matrix);
+    const chunks = new Map();
+    trees.forEach((t, n) => {
+      const cx = Math.floor(t.x / SIZE);
+      const cz = Math.floor(t.z / SIZE);
+      const key = `${cx},${cz}`;
+      if (!chunks.has(key))
+        chunks.set(key, { x: (cx + 0.5) * SIZE, z: (cz + 0.5) * SIZE, list: [], meshes: [] });
+      chunks.get(key).list.push([t, n]);
+    });
+    const models = treeModels();
+    chunks.forEach((chunk) => {
+      models.forEach((parts, type) => {
+        const mine = chunk.list.filter(([, n]) => [0, 1, 0, 1, 2][n % 5] === type);
+        if (!mine.length) return;
+        parts.forEach(([source, mat]) => {
+          // data titik dipakai bersama; hanya batas bola yang berbeda per petak
+          const geometry = new T.BufferGeometry();
+          Object.keys(source.attributes).forEach((name) =>
+            geometry.setAttribute(name, source.attributes[name])
+          );
+          geometry.boundingSphere = new T.Sphere(new T.Vector3(chunk.x, 5, chunk.z), SIZE * 0.8);
+          const mesh = new T.InstancedMesh(geometry, mat, mine.length);
+          mine.forEach(([t, n], i) => {
+            dummy.position.set(t.x, height(t.x, t.z) - 0.1, t.z);
+            dummy.scale.setScalar(t.s);
+            dummy.rotation.y = n;
+            dummy.updateMatrix();
+            mesh.setMatrixAt(i, dummy.matrix);
+          });
+          scene.add(mesh);
+          chunk.meshes.push(mesh);
         });
-        mesh.frustumCulled = false;
-        scene.add(mesh);
       });
     });
+    return [...chunks.values()];
   }
 
   function grassTuft() {
@@ -346,6 +370,50 @@
     scene.add(mesh);
   }
 
+  // [sisi jalan, posisi z, warna dinding, warna atap, nama toko, warna kanopi]
+  const BUILDINGS = [
+    [-1, -46, 0xf3dc94, 0xa63c2a],
+    [-1, -30, 0xb9d6e3, 0x3d5d87],
+    [-1, -12, 0xefe3c2, 0x4a5058, 'WARUNG BU SARI', 0xc0392b],
+    [-1, 6, 0xeecbc9, 0x9a4a2c],
+    [-1, 24, 0xc5e0c0, 0x7d5a2e],
+    [-1, 42, 0xf2cba3, 0x7c3524],
+    [1, -42, 0xd9cfe8, 0x5d4675],
+    [1, -24, 0xe8e8e2, 0x4a5058, 'TOKO MAJU JAYA', 0x2563a8],
+    [1, -4, 0xefc2b8, 0x8f2f24],
+    [1, 24, 0xf1e6b5, 0x4a5058, 'KEDAI KOPI', 0x2f6b45],
+    [1, 44, 0xc4e6dc, 0x2d6a62],
+    // perluasan desa
+    [-1, -112, 0xc4e6dc, 0x7c3524],
+    [-1, -94, 0xf1e6b5, 0x3d5d87],
+    [-1, -72, 0xe8e8e2, 0x4a5058, 'BENGKEL JAYA', 0xd9822b],
+    [-1, 68, 0xd9cfe8, 0x9a4a2c],
+    [-1, 90, 0xb9d6e3, 0xa63c2a],
+    [-1, 112, 0xf3dc94, 0x2d6a62],
+    [1, -104, 0xeecbc9, 0x5d4675],
+    [1, -80, 0xc5e0c0, 0x8f2f24],
+    [1, 70, 0xe8e8e2, 0x4a5058, 'APOTEK SEHAT', 0x2f9e6b],
+    [1, 94, 0xf2cba3, 0x7d5a2e],
+    [1, 114, 0xefe3c2, 0x3d5d87]
+  ];
+  const FIELDS = [-114, -98, -82, -66, -50, -34, -18, -2, 14, 30, 46, 62, 78, 94, 110];
+
+  /** true bila titik ini jalan, trotoar, jalan setapak, bangunan, sawah, atau sumur. */
+  function paved(x, z) {
+    const ax = Math.abs(x);
+    if (ax < 6.8) return true; // jalan + trotoar
+    if (ax > 25.5 && ax < 28.5 && Math.abs(z) < 128) return true; // setapak belakang
+    if (x > 28 && x < 37 && FIELDS.some((f) => Math.abs(z - f) < 7.4)) return true;
+    if (Math.abs(x - 12) < 2 && Math.abs(z - 8) < 2) return true; // sumur
+    if ((x > 0 && x < 28 && Math.abs(z - 12) < 1.5) || (x < 0 && x > -28 && Math.abs(z + 21) < 1.5))
+      return true;
+    return BUILDINGS.some(([side, bz]) => {
+      if (Math.sign(x) !== side) return false;
+      const dz = Math.abs(z - bz);
+      return dz < 1.4 ? ax < 22 : ax > 11.5 && ax < 22 && dz < 5.5;
+    });
+  }
+
   /** Membangun desa. solid(x, z, lebar, panjang, tinggi) mendaftarkan tabrakan. */
   function village(scene, solid) {
     const world = batcher(0.5);
@@ -364,13 +432,13 @@
     const yellow = material(0xf2c230);
 
     // Jalan 2 jalur, kerb, trotoar, marka
-    box(material(0xffffff, 'asphalt'), 0, -0.04, 0, 9, 0.18, 220);
+    box(material(0xffffff, 'asphalt'), 0, -0.04, 0, 9, 0.18, 440);
     [-1, 1].forEach((side) => {
-      box(material(0xffffff, 'paving'), side * 5.3, -0.01, 0, 1.4, 0.18, 220);
-      box(white, side * 4.55, 0.02, 0, 0.14, 0.18, 220);
-      box(paint, side * 4.15, 0.06, 0, 0.12, 0.02, 220);
+      box(material(0xffffff, 'paving'), side * 5.3, -0.01, 0, 1.4, 0.18, 440);
+      box(white, side * 4.55, 0.02, 0, 0.14, 0.18, 440);
+      box(paint, side * 4.15, 0.06, 0, 0.12, 0.02, 440);
     });
-    for (let z = -96; z <= 96; z += 6) box(yellow, 0, 0.06, z, 0.18, 0.02, 3);
+    for (let z = -216; z <= 216; z += 6) box(yellow, 0, 0.06, z, 0.18, 0.02, 3);
     for (let x = -3.6; x <= 3.6; x += 1.2) box(paint, x, 0.065, 16, 0.6, 0.02, 3);
 
     // Jendela menghadap jalan: kusen, kaca, palang, ambang, daun jendela
@@ -494,20 +562,11 @@
       box(dirt, side * ((from + to) / 2), 0.01, z, to - from, 0.1, 1.5);
     }
 
-    building(-1, -46, 0xf3dc94, 0xa63c2a);
-    building(-1, -30, 0xb9d6e3, 0x3d5d87);
-    building(-1, -12, 0xefe3c2, 0x4a5058, 'WARUNG BU SARI', 0xc0392b);
-    building(-1, 6, 0xeecbc9, 0x9a4a2c);
-    building(-1, 24, 0xc5e0c0, 0x7d5a2e);
-    building(-1, 42, 0xf2cba3, 0x7c3524);
-    building(1, -42, 0xd9cfe8, 0x5d4675);
-    building(1, -24, 0xe8e8e2, 0x4a5058, 'TOKO MAJU JAYA', 0x2563a8);
-    building(1, -4, 0xefc2b8, 0x8f2f24);
-    building(1, 24, 0xf1e6b5, 0x4a5058, 'KEDAI KOPI', 0x2f6b45);
-    building(1, 44, 0xc4e6dc, 0x2d6a62);
+    // Daftar bangunan juga dipakai untuk mencegah rumput tumbuh di jalan setapaknya
+    BUILDINGS.forEach((b) => building(...b));
 
     // Jalan setapak
-    [-27, 27].forEach((x) => box(dirt, x, -0.01, 0, 1.6, 0.1, 108));
+    [-27, 27].forEach((x) => box(dirt, x, -0.01, 0, 1.6, 0.1, 252));
     box(dirt, 16.4, 0.01, 12, 21, 0.1, 1.6);
     box(dirt, -16.4, 0.01, -21, 21, 0.1, 1.6);
 
@@ -515,7 +574,7 @@
     const water = material(0x5f8f80, null, { roughness: 0.15, metalness: 0.5 });
     const rice = material(0x9cc83c, null, { side: T.DoubleSide });
     const tuft = grassTuft();
-    [-34, -18, -2, 14, 30, 46].forEach((z) => {
+    FIELDS.forEach((z) => {
       box(dirt, 32.4, -0.03, z, 7.4, 0.14, 13.4);
       box(water, 32.4, 0, z, 6.8, 0.1, 12.8);
       [-1, 1].forEach((o) => box(dirt, 32.4 + o * 3.55, 0.1, z, 0.3, 0.2, 13.4));
@@ -546,7 +605,7 @@
 
     // Lampu jalan
     const lamp = material(0xfff2bf, null, { emissive: 0xffd978, emissiveIntensity: 0.5 });
-    for (let z = -52; z <= 52; z += 17)
+    for (let z = -120; z <= 120; z += 17)
       [-1, 1].forEach((side) => {
         const x = side * 6.3;
         cylinder(metal, x, 2.1, z, 0.06, 0.11, 4.2);
@@ -560,7 +619,7 @@
     world.build().forEach(([geometry, mat]) => scene.add(new T.Mesh(geometry, mat)));
 
     // Dataran luas di bawah tepi dunia agar tidak ada celah sebelum gunung
-    const plain = new T.Mesh(new T.CircleGeometry(210, 40), new T.MeshLambertMaterial({ color: 0x5f8f45 }));
+    const plain = new T.Mesh(new T.CircleGeometry(430, 48), new T.MeshLambertMaterial({ color: 0x5f8f45 }));
     plain.rotation.x = -Math.PI / 2;
     plain.position.y = -6;
     plain.userData.noShadow = true;
@@ -571,8 +630,8 @@
     for (let i = 0; i < 22; i++) {
       const angle = (i / 22) * Math.PI * 2;
       const tall = 22 + ((i * 37) % 23);
-      const cone = new T.Mesh(new T.ConeGeometry(34, tall, 9), peak);
-      cone.position.set(Math.sin(angle) * 170, tall / 2 - 6, Math.cos(angle) * 170);
+      const cone = new T.Mesh(new T.ConeGeometry(68, tall * 2, 9), peak);
+      cone.position.set(Math.sin(angle) * 340, tall - 6, Math.cos(angle) * 340);
       cone.userData.noShadow = true;
       scene.add(cone);
     }
@@ -705,5 +764,5 @@
     u.elbowR.rotation.x = elbows[1];
   }
 
-  window.Models = { material, plantTrees, grassTuft, village, human, animate };
+  window.Models = { material, plantTrees, grassTuft, village, paved, human, animate, BUILDINGS };
 })();

@@ -32,3 +32,9 @@ input{font-size:16px;padding:11px;border-radius:10px;border:0;width:100%}
 #flare i:nth-child(2){width:70px;height:70px;margin:-35px;background:radial-gradient(circle,#7dd3fc55,#7dd3fc22 60%,transparent 70%)}
 #flare i:nth-child(3){width:34px;height:34px;margin:-17px;background:#fda4af44}
 #flare i:nth-child(4){width:120px;height:120px;margin:-60px;background:radial-gradient(circle,transparent 50%,#bef26433 62%,transparent 70%)}
+#jobInfo{position:fixed;top:calc(58px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);max-width:92vw;background:#0f172ab0;border-radius:10px;padding:6px 12px;font-size:13px;font-weight:700;text-align:center;white-space:pre-line;pointer-events:none}
+#toast{top:130px;width:90vw}
+#farmPanel{top:auto;bottom:12px;left:50%;transform:translateX(-50%);width:min(300px,calc(100vw - 300px));min-width:220px;max-height:55vh;overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:6px;text-align:center;z-index:2}
+#farmPanel button{white-space:normal;flex-shrink:0}
+@media (orientation:portrait){#farmPanel{bottom:170px}}
+#chat,#players{z-index:3}
