@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>KABUR DARI SOSOK HITAM</title>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -56,6 +56,11 @@
       <button class="btn alt" data-s="1">Nyala</button>
       <button class="btn alt" data-s="0">Mati</button>
     </div>
+    <h3>Suara Narasi (TTS)</h3>
+    <div class="row" id="tts">
+      <button class="btn alt" data-s="1">Nyala</button>
+      <button class="btn alt" data-s="0">Mati</button>
+    </div>
     <button class="btn alt" id="btnLogout">Keluar Akun</button>
     <button class="btn alt" id="btnSettingsBack">Kembali</button>
   </div>
@@ -73,6 +78,7 @@
   <div id="topLeft">
     <button class="btn small" id="btnChat">Chat</button>
     <button class="btn small alt" id="btnPlayers">Pemain</button>
+    <button class="btn small alt" id="btnMic">Mic</button>
   </div>
   <div id="topRight">
     <span id="roomCode"></span>
@@ -94,6 +100,10 @@
   <button id="jump">JUMP</button>
 </div>
 
+<div id="vig"></div>
+<div id="grain"></div>
+<div id="card"><small></small><b></b></div>
+<div id="holdBar"><div></div></div>
 <div id="bars"><i></i><i></i></div>
 <div id="sub"></div>
 <button class="btn small alt hidden" id="btnSkip">Lewati</button>
@@ -102,7 +112,9 @@
 <section id="endScreen" class="screen hidden">
   <h1 id="endTitle"></h1>
   <p id="endText"></p>
-  <button class="btn big" id="btnEndLobby">Kembali ke Lobi</button>
+  <p id="voteInfo"></p>
+  <button class="btn big" id="btnNext">Lanjut</button>
+  <button class="btn alt" id="btnEndLobby">Balik ke Lobi</button>
 </section>
 
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -112,12 +124,14 @@
   window.SUPABASE_URL = 'https://bugwmxikyjkemmifpglm.supabase.co';
   window.SUPABASE_KEY = 'sb_publishable_kb7ZLKIY_C20Y5RwgLDL-Q_0Oyz2jt3';
 </script>
-<script defer src="multiplayer.js?v=9"></script>
+<script defer src="multiplayer.js?v=11"></script>
 <!-- ===== /MULTIPLAYER ===== -->
-<script defer src="models.js?v=9"></script>
-<script defer src="account.js?v=9"></script>
-<script defer src="lobby.js?v=9"></script>
-<script defer src="story.js?v=9"></script>
-<script defer src="game.js?v=9"></script>
+<script defer src="models.js?v=11"></script>
+<script defer src="account.js?v=11"></script>
+<script defer src="voice.js?v=11"></script>
+<script defer src="lobby.js?v=11"></script>
+<script defer src="audio.js?v=11"></script>
+<script defer src="story.js?v=11"></script>
+<script defer src="game.js?v=11"></script>
 </body>
 </html>

@@ -88,7 +88,7 @@
           }, 2500);
         }
       });
-      ['state', 'chat', 'game'].forEach(function (ev) {
+      ['state', 'chat', 'game', 'voice'].forEach(function (ev) {
         ch.on('broadcast', { event: ev }, function (m) { if (room === ch && done) emit(ev, m.payload); });
       });
       ch.subscribe(function (st, err) {
