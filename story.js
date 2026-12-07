@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var Sfx = window.Sfx, ttsOn = true;
-  var RUN = 8.6, WALK = 4.6, TIRED = 3.4, STAM = 5, CATCH = 1.7, PICK = 2.4;
+  var RUN = 8.2, WALK = 4.4, TIRED = 3.8, STAM = 14, CATCH = 1.7, PICK = 2.4;
   var KADES = 'Kepala Desa', WARKOP = 'Bu Warkop', LOG = 'Buku Log', SOSOK = 'Sosok Hitam', NARATOR = 'Narator', RADIO = 'Radio · Laras', DIARY = 'Buku Harian', SURAT = 'Surat', WIRYA = 'Pak Wirya', MEMORI = 'Ingatan';
   var FIXED = { 'Narator': '#94a3b8', 'Radio · Laras': '#fda4af', 'Buku Harian': '#fcd34d', 'Surat': '#fcd34d', 'Sosok Hitam': '#ef4444', 'Pak Wirya': '#fca5a5', 'Ingatan': '#c4b5fd', '???': '#9ca3af', 'Laras': '#fda4af', 'Kepala Desa': '#fca5a5', 'Bu Warkop': '#fdba74', 'Buku Log': '#fcd34d' };
   var VOICE = { 'Narator': [0.75, 0.9], 'Radio · Laras': [1.35, 1], 'Laras': [1.35, 1], 'Sosok Hitam': [0.05, 0.6], 'Pak Wirya': [0.4, 0.8], 'Buku Harian': [0.9, 0.85], 'Surat': [0.9, 0.85], 'Ingatan': [0.8, 0.8], '???': [0.2, 0.6], 'Kepala Desa': [0.35, 0.8], 'Bu Warkop': [1.1, 0.85], 'Buku Log': [0.9, 0.85] };
@@ -18,7 +18,7 @@
     var stage = window.Stage.create(api);
     var group = new T.Group(); group.visible = false; api.scene.add(group);
     var st = fresh(), cut = null, subTimer = 0, stamina = STAM, tired = false, timers = [], pendingChap = -1;
-    var cars = {}, mons = [], figs = [], wargaPool = [], objs = [], gate = null, altar = null, pendingKeyStep = null;
+    var npcs = [], decoCars = [], ladders = [], cars = {}, mons = [], figs = [], wargaPool = [], objs = [], gate = null, altar = null, pendingKeyStep = null;
     var beat = 0, stepAcc = 0, thudT = 0, whisperT = 0, ambT = 0, flowT = 0, shakeV = 0, lastPos = null, breathT = 0;
 
     function fresh() { return { on: false, ch: 0, step: 0, got: {}, out: {}, esc: {}, caught: false, escaped: false, done: false, gateOpen: false, hold: 0, carding: false, info: '', flowSent: false, allOutT: 0, relic: false, ended: false, endAll: false, menu: false, voted: false, votes: {}, vcOn: false, vcEnd: 0, vcSent: 0, kind: '' }; }
@@ -221,6 +221,9 @@
       for (var i = 0; i < 4; i++) { var a = i * Math.PI / 2 + 0.78, p = new T.Mesh(new T.BoxGeometry(0.6, 3, 0.6), stone); p.position.set(Math.sin(a) * 3, 1.5, Math.cos(a) * 3); altar.add(p); }
       altar.userData.core = new T.Mesh(new T.OctahedronGeometry(0.7, 0), new T.MeshBasicMaterial({ color: 0x9be7ff, fog: false })); altar.userData.core.position.y = 1.8; altar.add(altar.userData.core);
       altar.add(beamOf(0x9be7ff, 22)); altar.visible = false; group.add(altar);
+      var NC = [0x2563eb, 0x16a34a, 0xdb2777, 0xf59e0b, 0x7c3aed, 0x0d9488, 0xdc2626, 0x64748b];
+      for (var nI = 0; nI < 12; nI++) { var nh = window.Models.human(NC[nI % NC.length], nI * 3 + 1); nh.visible = false; nh.userData.nx = (nI % 2 ? 1 : -1) * (4 + (nI % 4) * 1.3); nh.userData.nz = -110 + nI * 18; nh.userData.dir = nI % 3 === 0 ? -1 : 1; nh.userData.sp = 1.1 + (nI % 4) * 0.25; group.add(nh); npcs.push(nh); }
+      [[-6.5, -88, 0.1], [6.8, -52, 3.0], [-6.8, 12, 0.0], [6.6, 58, 3.2], [-6.5, 96, 0.2]].forEach(function (d) { var dc = stage.makeCar({}); dc.position.set(d[0], api.height(d[0], d[1]), d[1]); dc.rotation.y = d[2]; dc.visible = false; group.add(dc); decoCars.push(dc); });
       // monster & warga
       for (var k = 0; k < 2; k++) { var f = window.Models.shadowFigure(); f.visible = false; group.add(f); figs.push(f); mons.push({ on: false, x: 0, z: 0, r: 0, tx: 0, tz: 0, lunge: 0, next: 0, sent: 0, hunt: false, huntT: 0, wx: 0, wz: 0, wt: 0, ax: 0, az: 0, at: 0 }); }
       for (var w = 0; w < 6; w++) { var wf = window.Models.shadowFigure(); wf.scale.setScalar(0.92); wf.visible = false; group.add(wf); wargaPool.push({ f: wf, on: false, done: false, jump: false, x: 0, z: 0, whispered: false }); }
@@ -232,15 +235,16 @@
     function go(name) { var lk = stage.show(name); stageUsed = true; sceneT0 = cut ? cut.t : 0; api.hideMe(true); api.look(lk); }
     function stageCam(c, t) { stage.cam(c, t - sceneT0); }
     function ring() { for (var i = 0; i < 5; i++) (function (k) { setTimeout(function () { Sfx.tone(1500, 1500, 0.1, 'square', 0.13); Sfx.tone(1200, 1200, 0.1, 'square', 0.1, 0.14); }, k * 700); })(i); }
-    var FIX = [{ x: -8, z: -98, kind: 'trafo' }, { x: 8, z: -72, kind: 'panel' }, { x: -9, z: -46, kind: 'kabel' }, { x: 9, z: -20, kind: 'trafo' }, { x: -8, z: 6, kind: 'panel' }, { x: 8, z: 36, kind: 'kabel' }, { x: -9, z: 68, kind: 'trafo' }, { x: 8, z: 102, kind: 'panel' }];
+    var FIX0 = [{ x: -8, z: -98, kind: 'trafo' }, { x: 8, z: -72, kind: 'panel' }, { x: -9, z: -46, kind: 'kabel' }, { x: 9, z: -20, kind: 'trafo' }, { x: -8, z: 6, kind: 'panel' }, { x: 8, z: 36, kind: 'kabel' }, { x: -9, z: 68, kind: 'trafo' }, { x: 8, z: 102, kind: 'panel' }];
+    var FIX = FIX0.map(function (p) { return { x: p.x, z: p.z, kind: p.kind, high: p.kind !== 'panel' }; });
     function seals() { return FIX.map(function (p) { return { x: p.x, z: p.z, kind: 'seal' }; }); }
-    function prog(cfg, k) { st.lk = Object.assign({}, cfg.look, { hemi: Math.max(0.12, cfg.look.hemi + k) }); api.look(st.lk); }
+    function prog(cfg, k) { if (!st.dark) return; st.lk = Object.assign({}, cfg.look, { hemi: Math.max(0.12, cfg.look.hemi + k) }); api.look(st.lk); }
     function chapters() {
       var C = [];
       // ---------------- BAB 1 ----------------
       C.push({
         title: 'BAB 1', name: 'Panggilan dari Desa Kelam', amb: 'ch1', spawn: { x: 0, z: -122 }, ai: 'chase', monsters: 1,
-        look: { bg: 0x0a0f1c, near: 8, far: 70, hemi: 0.2, sun: 0.2 },
+        look: { bg: 0x0a0f1c, near: 8, far: 70, hemi: 0.2, sun: 0.2 }, calm: true, crowd: true, calmLook: { bg: 0x33406a, near: 30, far: 120, hemi: 0.8, sun: 0.45 },
         car: { x: 6, z: -128, burnt: false },
         warga: [{ x: 4, z: -100 }, { x: -4, z: -60, jump: 1 }, { x: 5, z: -30 }, { x: -4.5, z: 10 }, { x: 4, z: 52, jump: 1 }, { x: -4, z: 90 }],
         speed: function () { return 3.8 + 0.5 * got(); },
@@ -274,18 +278,21 @@
         },
         introCam: function () { stage.config({ warkop: true, uturnAt: 0, slow: 0, speed: 14 }); go('kantor'); return stageCam; },
         steps: [
-          { type: 'fix', kind: 'trafo', text: 'titik kerusakan listrik', secs: 3.5, pts: FIX, doneColor: 0x22c55e,
+          { type: 'fix', kind: 'trafo', text: 'titik kerusakan listrik', secs: 3.5, tools: true, pts: FIX, doneColor: 0x22c55e,
             onItem: function (i, by, n) {
-              var c = CH[0]; prog(c, 0.035 * (got()));
-              Sfx.clank();
-              if (i === 0) { talk([[n.a, 'Satu beres. Trafonya hangus dari dalam, seperti dibakar sesuatu.'], [SOSOK, '...ja...ngan...', Sfx.whisper]]); }
-              if (i === 1) { blackout([200, 90, 130]); Sfx.knock(); talk([[n.b, 'Kamu dengar ketukan tadi? Dari dalam panel itu.']]); }
-              if (i === 2) { later(2, function () { scare(1); Sfx.growl(0.8); }); talk([[n.a, 'Kabelnya... putus seperti digigit.']]); }
-              if (i === 3) { activate(0); talk([[n.b, 'Ada yang berdiri di ujung jalan. Tidak bergerak.'], [NARATOR, 'Sosok Hitam mulai berburu. Ia mencari napas dan langkah kalian.', Sfx.stinger]]); }
-              if (i === 4) { blackout([160, 70, 220]); talk([[KADES, 'Bagus... terus. Jangan berhenti.', Sfx.radioStatic], [n.a, 'Dari mana dia bicara? Kita tak bawa radio.']]); }
-              if (i === 5) { later(3, function () { Sfx.whisper(1.2); scare(1); }); talk([[SOSOK, n.a + '... ' + n.b + '...', Sfx.whisper]]); }
-              if (i === 6) { talk([[n.b, 'Tinggal satu lagi. Kenapa jantungku rasanya mau copot?'], [NARATOR, 'Dari semua rumah terdengar bunyi yang sama: ketukan dari dalam dinding.', Sfx.knock]]); }
-              if (i === 7) {
+              var c = CH[0], k = got(); Sfx.clank();
+              if (st.dark) prog(c, 0.035 * k);
+              if (k === 1) talk([[n.a, 'Satu beres. Gampang ternyata. Warga desa ramah juga, ya.']]);
+              if (k === 2) talk([[n.b, 'Trafo ini hangus dari dalam, seperti dibakar sesuatu. Lanjut.']]);
+              if (k === 3) {
+                startDark(c);
+                talk([[NARATOR, 'Tiba-tiba seluruh lampu desa padam. Warga yang tadi berlalu-lalang lenyap tanpa suara.', Sfx.stinger], [n.a, 'Ke mana semua orang? Tadi masih ramai...'], [SOSOK, '...ja...ngan...', Sfx.whisper]]);
+              }
+              if (k === 4) { activate(0); talk([[n.b, 'Ada yang berdiri di ujung jalan. Tidak bergerak.'], [NARATOR, 'Sosok Hitam mulai berburu. Ia mencari napas dan langkah kalian.', Sfx.stinger]]); }
+              if (k === 5) { blackout([160, 70, 220]); Sfx.knock(); talk([[KADES, 'Bagus... terus. Jangan berhenti.', Sfx.radioStatic], [n.a, 'Dari mana dia bicara? Kita tak bawa radio.']]); }
+              if (k === 6) { later(2, function () { scare(1); Sfx.growl(0.8); }); talk([[n.a, 'Kabelnya... putus seperti digigit.']]); }
+              if (k === 7) { later(3, function () { Sfx.whisper(1.2); scare(1); }); talk([[SOSOK, n.a + '... ' + n.b + '...', Sfx.whisper]]); }
+              if (k === 8) {
                 prog(c, 0.3); Sfx.chime();
                 talk([[NARATOR, 'Delapan titik tersambung. Lampu-lampu desa menyala satu per satu.', Sfx.hum.bind(null, 0.3)], [KADES, 'Terima kasih... sekarang pulanglah. Jangan menoleh.', Sfx.radioStatic], [NARATOR, 'Di setiap jendela yang menyala, siluet hitam berdiri menghadap kalian. LARI KE MOBIL!', Sfx.siren]]);
                 blackout([120, 60, 120]); later(1, Sfx.humStop);
@@ -476,22 +483,29 @@
       if (!CH) CH = chapters();
       var cfg = CH[n];
       var keepOn = st.on;
-      st = fresh(); st.on = keepOn; st.ch = n; st.token = (startChapter.tok = (startChapter.tok || 0) + 1);
+      st = fresh(); st.on = keepOn; st.ch = n; st.dark = !CH[n].calm; st.tool = null; st.token = (startChapter.tok = (startChapter.tok || 0) + 1);
       timers = []; pendingChap = -1; clearObjs(); ensureStatic();
       group.visible = true; gate.visible = cfg.steps.some(function (s) { return s.kind === 'gate'; }); altar.visible = false;
       altar.position.set(0, api.height(0, 78), 78); setGateOpen(false); gate.userData.open = 0;
       mons.forEach(function (m, k) { m.on = false; m.lunge = 0; m.hunt = false; figs[k].visible = false; });
-      wargaPool.forEach(function (w, i) { var d = cfg.warga[i]; w.on = !!d; w.done = false; w.whispered = false; if (d) { w.x = d.x; w.z = d.z; w.jump = !!d.jump; w.f.position.set(d.x, api.height(d.x, d.z), d.z); w.f.rotation.y = Math.PI; } w.f.visible = !!d; });
+      wargaPool.forEach(function (w, i) { var d = cfg.warga[i]; w.on = !!d; w.done = false; w.whispered = false; if (d) { w.x = d.x; w.z = d.z; w.jump = !!d.jump; w.f.position.set(d.x, api.height(d.x, d.z), d.z); w.f.rotation.y = Math.PI; } w.f.visible = !!d && st.dark; });
       cfg.steps.forEach(function (s, si) {
         if (s.type !== 'item' && s.type !== 'fix') return;
-        s.pts.forEach(function (p, i) { var fx = s.type === 'fix', m = itemModel(p.kind || s.kind); m.position.set(p.x, api.height(p.x, p.z) + (fx ? 0 : 1.3), p.z); m.userData.base = m.position.y; group.add(m); objs.push({ m: m, step: si, i: i, fix: fx, done: false }); });
+        s.pts.forEach(function (p, i) {
+          var fx = s.type === 'fix', m = itemModel(p.kind || s.kind), top = m;
+          if (fx && p.high) { top = new T.Group(); var pole = new T.Mesh(new T.CylinderGeometry(0.14, 0.2, 4.2, 6), new T.MeshLambertMaterial({ color: 0x5b4636 })); pole.position.y = 2.1; pole.userData.pole = 1; top.add(pole); m.position.y = 3.6; top.add(m); }
+          top.position.set(p.x, api.height(p.x, p.z) + (fx ? 0 : 1.3), p.z); top.userData.base = top.position.y; group.add(top); objs.push({ m: top, step: si, i: i, fix: fx, done: false, high: !!p.high, ladder: false });
+        });
       });
       if (cfg.relic) { var rm = itemModel('relic'); rm.position.set(cfg.relic.x, api.height(cfg.relic.x, cfg.relic.z) + 1.0, cfg.relic.z); rm.userData.base = rm.position.y; group.add(rm); objs.push({ m: rm, step: -1, i: 0, done: false }); }
+      ladders.forEach(function (l) { group.remove(l); }); ladders = []; closeMini(); $('inv').style.display = 'none'; hideAct();
+      npcs.forEach(function (nh, k) { nh.visible = !!cfg.crowd; nh.position.set(nh.userData.nx, api.height(nh.userData.nx, nh.userData.nz), nh.userData.nz); });
+      decoCars.forEach(function (dc) { dc.visible = cfg.crowd !== false; });
       cars.ok.visible = cars.burnt.visible = false;
       if (cfg.car) { var cr = cars[cfg.car.burnt ? 'burnt' : 'ok']; cr.visible = true; cr.position.set(cfg.car.x, api.height(cfg.car.x, cfg.car.z), cfg.car.z); cr.rotation.y = Math.PI / 2; }
       stamina = STAM; tired = false; shakeV = 0; lastPos = null;
-      stage.hide(); stageUsed = false; st.lk = null; st.fixT = 0; api.hideMe(false); api.look(cfg.look); api.mood(true); api.flicker(n !== 1);
-      Sfx.ambience(cfg.amb);
+      stage.hide(); stageUsed = false; st.lk = cfg.calm ? cfg.calmLook : null; st.fixT = 0; api.hideMe(false); api.look(st.lk || cfg.look); api.mood(true); api.flicker(n !== 1 && st.dark);
+      Sfx.ambience(st.dark ? cfg.amb : null);
       var lane = Math.max(0, api.roster().findIndex(function (p) { return p.id === api.id; }));
       api.teleport(cfg.spawn.x + (lane % 5 - 2) * 2.2, cfg.spawn.z + Math.floor(lane / 5) * 2.5);
       $('endScreen').classList.add('hidden'); api.setInfo('');
@@ -512,7 +526,7 @@
     function beginStep(i) {
       var cfg = CH[st.ch], s = cfg.steps[i];
       if (!s) return;
-      st.step = i; st.hold = 0;
+      st.step = i; st.hold = 0; $('inv').style.display = s.tools ? 'flex' : 'none'; if (!s.tools) hideAct(); if (s.tools) { talk([[NARATOR, 'Tas: Tang dan Tangga sudah ada. Titik di atas tiang butuh Tangga dulu, lalu perbaiki dengan Tang.']]); }
       if (s.onStart) s.onStart(names());
       st.info = ''; refreshInfo();
     }
@@ -539,6 +553,79 @@
       if (t !== st.info) { st.info = t; api.setInfo(t); }
     }
 
+    /* ---- tas, tangga, tang, minigame kabel ---- */
+    var actKey = '';
+    function showAct(label, ok, hint) { var el = $('btnAct'), k = label + ok; if (k !== actKey) { actKey = k; el.textContent = ok ? label : hint; el.classList.toggle('dis', !ok); el.classList.remove('hidden'); el._ok = ok; } }
+    function hideAct() { if (actKey !== '') { actKey = ''; $('btnAct').classList.add('hidden'); } }
+    function selTool(t) { st.tool = st.tool === t ? null : t; $('invTang').classList.toggle('sel', st.tool === 'tang'); $('invLadder').classList.toggle('sel', st.tool === 'ladder'); actKey = ''; }
+    $('invTang').onclick = function () { selTool('tang'); }; $('invLadder').onclick = function () { selTool('ladder'); };
+    function toolStep(p) {
+      var fo = null, bd = 3.4;
+      objs.forEach(function (o) { if (o.step === st.step && !o.done) { var d = Math.hypot(o.m.position.x - p.x, o.m.position.z - p.z); if (d < bd) { bd = d; fo = o; } } });
+      st.near = fo;
+      if (!fo) { hideAct(); return; }
+      if (fo.high && !fo.ladder) showAct('Pasang Tangga', st.tool === 'ladder', 'Titik tinggi: pilih Tangga di tas');
+      else showAct('Perbaiki dengan Tang', st.tool === 'tang', 'Pilih Tang di tas');
+    }
+    function placeLadder(o) {
+      if (o.ladder) return; o.ladder = true;
+      var l = new T.Group(), wood = new T.MeshLambertMaterial({ color: 0xb08040 });
+      [-0.32, 0.32].forEach(function (x) { var r = new T.Mesh(new T.BoxGeometry(0.08, 4.6, 0.08), wood); r.position.set(x, 2.3, 0); l.add(r); });
+      for (var k = 0; k < 9; k++) { var rg = new T.Mesh(new T.BoxGeometry(0.64, 0.06, 0.06), wood); rg.position.set(0, 0.4 + k * 0.5, 0); l.add(rg); }
+      l.position.set(o.m.position.x + 0.9, o.m.position.y, o.m.position.z); l.rotation.z = 0.2; group.add(l); ladders.push(l); Sfx.clank();
+    }
+    var mini = null;
+    var WCOL = ['#ef4444', '#3b82f6', '#eab308', '#22c55e'];
+    function openMini(o) {
+      var order = [0, 1, 2, 3].sort(function () { return Math.random() - 0.5; });
+      mini = { o: o, right: order, link: [-1, -1, -1, -1], drag: -1, px: 0, py: 0 };
+      st.mini = true; $('mini').classList.remove('hidden'); hideAct(); drawMini(); Sfx.hum(0.1);
+    }
+    function closeMini() { if (!mini) return; mini = null; st.mini = false; $('mini').classList.add('hidden'); Sfx.humStop(); }
+    function drawMini() {
+      if (!mini) return;
+      var cv = $('miniC'), g = cv.getContext('2d'), W = cv.width, H = cv.height, i;
+      g.clearRect(0, 0, W, H); g.lineCap = 'round';
+      for (i = 0; i < 4; i++) { // kabel putus: kiri tetap, kanan diacak
+        var y = 50 + i * 66, ry = 50 + mini.right.indexOf(i) * 66;
+        g.fillStyle = WCOL[i]; g.fillRect(14, y - 14, 38, 28); g.fillRect(W - 52, ry - 14, 38, 28);
+        if (mini.link[i] === 1) { g.strokeStyle = WCOL[i]; g.lineWidth = 10; g.beginPath(); g.moveTo(52, y); g.lineTo(W - 52, ry); g.stroke(); }
+      }
+      if (mini.drag >= 0) { g.strokeStyle = WCOL[mini.drag]; g.lineWidth = 10; g.beginPath(); g.moveTo(52, 50 + mini.drag * 66); g.lineTo(mini.px, mini.py); g.stroke(); }
+    }
+    (function () {
+      var cv = $('miniC');
+      function pt(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; }
+      cv.addEventListener('pointerdown', function (e) {
+        if (!mini) return; var p = pt(e); cv.setPointerCapture(e.pointerId);
+        for (var i = 0; i < 4; i++) if (mini.link[i] !== 1 && p.x < 90 && Math.abs(p.y - (50 + i * 66)) < 30) { mini.drag = i; mini.px = p.x; mini.py = p.y; }
+        drawMini();
+      });
+      cv.addEventListener('pointermove', function (e) { if (!mini || mini.drag < 0) return; var p = pt(e); mini.px = p.x; mini.py = p.y; drawMini(); });
+      function up(e) {
+        if (!mini || mini.drag < 0) return; var p = pt(e), d = mini.drag; mini.drag = -1;
+        if (p.x > cv.width - 100 && Math.abs(p.y - (50 + mini.right.indexOf(d) * 66)) < 30) { mini.link[d] = 1; Sfx.tone(900 + d * 150, 900 + d * 150, 0.12, 'square', 0.12); }
+        else Sfx.tone(160, 120, 0.15, 'sawtooth', 0.1);
+        drawMini();
+        if (mini.link.every(function (v) { return v === 1; })) {
+          var o = mini.o; setTimeout(function () { if (!mini) return; closeMini(); if (o.done) return; Sfx.chime(); api.send({ t: 'it', c: st.ch, s: o.step, i: o.i }); onItem(o.step, o.i, api.myName(), true); }, 350);
+        }
+      }
+      cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+      $('miniX').onclick = closeMini;
+      $('btnAct').onclick = function () {
+        var o = st.near; if (!o || !st.on || frozen()) return;
+        if (!this._ok) { api.toast(o.high && !o.ladder ? 'Buka tas, pilih Tangga.' : 'Buka tas, pilih Tang.'); return; }
+        if (o.high && !o.ladder) { placeLadder(o); api.send({ t: 'ld', c: st.ch, s: o.step, i: o.i }); } else openMini(o);
+      };
+    })();
+    function startDark(cfg) {
+      if (st.dark) return; st.dark = true; st.lk = cfg.look; api.look(cfg.look); api.flicker(true); Sfx.ambience(cfg.amb);
+      npcs.forEach(function (nh) { nh.visible = false; }); decoCars.forEach(function (dc) { dc.visible = false; });
+      wargaPool.forEach(function (w) { if (w.on && !w.done) w.f.visible = true; });
+      blackout([300, 120, 200, 90, 500]); Sfx.stinger();
+    }
+
     /* ---- item diambil ---- */
     function onItem(si, i, by, mine) {
       var key = si + ':' + i;
@@ -546,7 +633,7 @@
       st.got[key] = true;
       var o = objs.filter(function (x) { return x.step === si && x.i === i; })[0];
       var cfg = CH[st.ch], s = cfg.steps[si];
-      if (o) { o.done = true; if (o.fix) o.m.traverse(function (q) { if (q.isMesh && q.material && q.material.color) { q.material = q.material.clone(); q.material.color.setHex(s.doneColor || 0x22c55e); if (q.material.opacity < 0.5) q.material.opacity = 0.05; } }); else o.m.visible = false; }
+      if (o) { o.done = true; if (o.fix) o.m.traverse(function (q) { if (q.isMesh && q.material && q.material.color && !q.userData.pole) { q.material = q.material.clone(); q.material.color.setHex(s.doneColor || 0x22c55e); if (q.material.opacity < 0.5) q.material.opacity = 0.05; } }); else o.m.visible = false; }
       if (s.type === 'item' && s.kind !== 'bell' && s.kind !== 'page') Sfx.pickup();
       if (s.onItem) s.onItem(i, by || 'Seseorang', names(), s.pts[i]);
       if (si === st.step && itemsLeft(si) === 0) later(0.2, function () { if (st.step === si) stepDone(); });
@@ -674,7 +761,7 @@
     /* ---- tertangkap / lolos ---- */
     function caught() {
       if (st.caught || st.escaped || cut || st.carding) return;
-      st.caught = true; st.out[api.id] = true;
+      st.caught = true; st.out[api.id] = true; closeMini();
       api.send({ t: 'out' });
       api.hideMe(true);
       scare(2, function () {
@@ -693,11 +780,11 @@
     }
 
     /* ================= PER FRAME ================= */
-    function frozen() { return !st.on || !!cut || st.caught || st.carding; }
+    function frozen() { return !st.on || !!cut || st.caught || st.carding || !!st.mini; }
     function move(run, dt) {
       if (run && !tired && stamina > 0) { stamina = Math.max(0, stamina - dt); if (stamina <= 0) { tired = true; Sfx.tired(); } return RUN; }
-      stamina = Math.min(STAM, stamina + dt * 0.55);
-      if (tired && stamina > 1.4) tired = false;
+      stamina = Math.min(STAM, stamina + dt * 1.6);
+      if (tired && stamina > 2.5) tired = false;
       return tired ? TIRED : WALK;
     }
     function nearestMon(p) {
@@ -718,6 +805,10 @@
       gd.doors[0].position.x = -6.2 - gd.open * 5.4; gd.doors[1].position.x = 6.2 + gd.open * 5.4;
       gd.lamp.scale.setScalar(1 + (st.gateOpen ? 0 : Math.max(0, Math.sin(t * 4)) * 0.3));
       if (altar.visible) { altar.userData.core.rotation.y = t * 2; altar.userData.core.position.y = 1.8 + Math.sin(t * 2) * 0.2; }
+      if (cfg.crowd && !st.dark) npcs.forEach(function (nh) {
+        var u = nh.userData; u.nz += u.dir * u.sp * dt; if (u.nz > 112) u.dir = -1; if (u.nz < -112) u.dir = 1;
+        nh.position.set(u.nx, api.height(u.nx, u.nz), u.nz); nh.rotation.y = u.dir > 0 ? 0 : Math.PI; window.Models.animate(nh, 1, dt, t);
+      });
       // monster
       mons.forEach(function (m, k) {
         if (!m.on) return;
@@ -728,13 +819,13 @@
       if (st.menu && isHost()) hostVote(dt);
       // warga bayangan
       wargaPool.forEach(function (w) {
-        if (!w.on || w.done) return;
+        if (!w.on || w.done || !st.dark) return;
         var dx = p.x - w.x, dz = p.z - w.z, d = Math.hypot(dx, dz);
         if (d < 22) { var ry = Math.atan2(dx, dz), cur = w.f.rotation.y; w.f.rotation.y = cur + Math.atan2(Math.sin(ry - cur), Math.cos(ry - cur)) * Math.min(1, dt * 1.6); w.f.userData.tick(t, false); }
         if (d < 15 && !w.whispered) { w.whispered = true; Sfx.warga(); }
         if (d < 7.5) { w.done = true; w.f.visible = false; Sfx.stinger(); if (w.jump && !frozen()) { Sfx.whisper(1.3); setTimeout(function () { scare(1); }, 450); } }
       });
-      if (frozen() && !(st.caught && !cut)) { api.danger(0); $('stam').style.opacity = 0; if (st.caught) spectateTick(); return; }
+      if (frozen() && !(st.caught && !cut)) { hideAct(); api.danger(0); $('stam').style.opacity = 0; if (st.caught) spectateTick(); return; }
       if (st.caught) { spectateTick(); return; }
       // stamina
       var sb = $('stam'); sb.style.opacity = stamina < STAM - 0.05 ? 1 : 0; sb.firstChild.style.width = (stamina / STAM * 100) + '%'; sb.firstChild.style.background = tired ? '#ef4444' : '#22c55e';
@@ -754,6 +845,7 @@
           objs.forEach(function (o) {
             if (o.step === st.step && !o.done && o.m.visible && Math.hypot(o.m.position.x - p.x, o.m.position.z - p.z) < PICK) { api.send({ t: 'it', c: st.ch, s: o.step, i: o.i }); onItem(o.step, o.i, api.myName(), true); }
           });
+        } else if (step.type === 'fix' && step.tools) { toolStep(p);
         } else if (step.type === 'fix') {
           var fo = null; objs.forEach(function (o) { if (o.step === st.step && !o.done && Math.hypot(o.m.position.x - p.x, o.m.position.z - p.z) < 3.2) fo = o; });
           var hb2 = $('holdBar');
@@ -777,7 +869,7 @@
       ambT += dt; if (ambT > 0.4) { ambT = 0; refreshInfo(); }
       // bisikan acak
       whisperT -= dt;
-      if (whisperT <= 0) { whisperT = 35 + Math.random() * 30; if (!subTimer) { say('???', WHISPERS[Math.floor(Math.random() * WHISPERS.length)], '#9ca3af', 2.4); Sfx.whisper(1); } }
+      if (whisperT <= 0) { whisperT = 35 + Math.random() * 30; if (!subTimer && st.dark) { say('???', WHISPERS[Math.floor(Math.random() * WHISPERS.length)], '#9ca3af', 2.4); Sfx.whisper(1); } }
       // bahaya
       var nm = nearestMon(p), d = nm.d, near2 = Math.max(0, 1 - d / 30);
       api.danger(near2); shakeV = near2 > 0.55 ? (near2 - 0.55) * 0.5 : 0;
@@ -810,6 +902,7 @@
       if (m.t === 'cend') { if ((m.c | 0) === st.ch) chapterEnd(!!m.all); return; }
       if (m.t === 'rel') { if ((m.c | 0) === st.ch) onRelic(who); return; }
       if ((m.c | 0) !== st.ch && m.c !== undefined) return;
+      if (m.t === 'ld') { var lo = objs.filter(function (x) { return x.step === (m.s | 0) && x.i === (m.i | 0); })[0]; if (lo && !lo.ladder) placeLadder(lo); return; }
       if (m.t === 'mon') {
         var k = m.k | 0, mo = mons[k]; if (!mo) return;
         if (!mo.on) { activate(k); mo.x = +m.x || 0; mo.z = +m.z || 0; }
@@ -833,7 +926,7 @@
     function finish() {
       st.on = false; st.token = -1; timers = []; group.visible = false; clearObjs();
       mons.forEach(function (m, k) { m.on = false; if (figs[k]) figs[k].visible = false; });
-      stage.hide(); stageUsed = false; Sfx.ambience(null); Sfx.humStop(); api.danger(0); api.setInfo(''); api.flicker(false); api.hideMe(false);
+      stage.hide(); stageUsed = false; closeMini(); $('inv').style.display = 'none'; hideAct(); npcs.forEach(function (nh) { nh.visible = false; }); decoCars.forEach(function (dc) { dc.visible = false; }); Sfx.ambience(null); Sfx.humStop(); api.danger(0); api.setInfo(''); api.flicker(false); api.hideMe(false);
       $('stam').style.opacity = 0; $('holdBar').style.opacity = 0; hideSub(); api.hudHide(false); $('card').classList.remove('on'); try { window.speechSynthesis.cancel(); } catch (e) {}
       $('bars').classList.remove('on'); $('btnSkip').classList.add('hidden'); cut = null; $('scare').style.display = 'none'; scareBusy = false; $('fade').style.opacity = 0;
     }

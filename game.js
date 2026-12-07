@@ -165,6 +165,21 @@
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) {
     view.addEventListener(n, function (e) { if (e.pointerId === lookId) lookId = null; });
   });
+  var runHeld = false;
+  function setRun(v) { runHeld = v; $('btnRun').classList.toggle('on', v); }
+  $('btnRun').addEventListener('pointerdown', function (e) { e.preventDefault(); $('btnRun').setPointerCapture(e.pointerId); setRun(true); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { $('btnRun').addEventListener(n, function () { setRun(false); }); });
+  function fullscreen() {
+    var d = document, el = d.documentElement;
+    try {
+      if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+      var p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+      var lock = function () { try { screen.orientation.lock('landscape').catch(function () {}); } catch (e) {} };
+      if (p && p.then) p.then(lock).catch(function () {}); else lock();
+    } catch (e) {}
+  }
+  function autoFs() { var d = document; if (!d.fullscreenElement && !d.webkitFullscreenElement) fullscreen(); }
+  $('btnFs').onclick = fullscreen;
   function jump() { if (playing && grounded && !frozen()) { vy = 9.5; grounded = false; } }
   $('jump').addEventListener('pointerdown', function (e) { e.preventDefault(); jump(); });
   addEventListener('keydown', function (e) {
@@ -275,7 +290,7 @@
     $('welcome').textContent = !u ? '' : u.guest ? 'Halo, ' + u.name + ' · mode tamu (progres tidak tersimpan)'
       : 'Halo, ' + u.name + ' · main ' + u.main + 'x · lolos ' + u.lolos + 'x';
   }
-  $('btnStartGame').onclick = openLobby;
+  $('btnStartGame').onclick = function () { autoFs(); openLobby(); };
   $('btnLeave').onclick = function () { if (mode === 'match') returnToLobby(); else toMenu(); };
   $('btnEndLobby').onclick = returnToLobby;
   $('btnCredit').onclick = function () { show('credit'); };
@@ -542,7 +557,7 @@
     var mag = Math.min(1, Math.hypot(ix, iy)), p = me.position;
     anim = 0;
     if (mag > 0.12 && !frozen()) {
-      var speed = mode === 'match' ? story.move(mag > 0.8, dt) : (mag > 0.8 ? 8 : 4.5), run = speed > 6;
+      var wantRun = runHeld || !!keys.ShiftLeft, speed = mode === 'match' ? story.move(wantRun, dt) : (wantRun ? 8 : 4.5), run = speed > 6;
       var dir = camYaw + Math.atan2(-ix, -iy); // atas = menjauhi kamera
       var nx = p.x + Math.sin(dir) * speed * dt, nz = p.z + Math.cos(dir) * speed * dt;
       for (var n = 0; n < trees.length; n++) { // tabrakan batang pohon

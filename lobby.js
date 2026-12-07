@@ -105,7 +105,7 @@
           if (occ.length >= z.max) s.end = Math.min(s.end, t + z.fast);
           if (t - s.sent >= 1) { s.sent = t; api.send({ t: 'z', z: n, left: Math.max(0, s.end - t) }); }
           if (t >= s.end) {
-            var ids = occ.slice(0, z.max), code = 'M' + Math.random().toString(36).slice(2, 7).toUpperCase();
+            var ids = occ.slice(0, z.max), code = 'M' + n.toString(36) + (z.max === 1 ? api.id.slice(0, 5) : Math.floor(Date.now() / 30000).toString(36)).toUpperCase().slice(-6); // kode deterministik: pemain satu zona tetap sekamar walau saling tak terlihat
             [0, 400, 900].forEach(function (d) { setTimeout(function () { api.send({ t: 'go', z: n, ids: ids, code: code }); }, d); });
             go(n, ids, code);
           }
@@ -125,7 +125,7 @@
     function receive(id, m) {
       var s = zs[m.z | 0]; if (!s) return;
       if (m.t === 'z') { if (s.ids.length && s.ids[0] !== api.id) s.end = clock() + Math.max(0, +m.left || 0); }
-      else if (m.t === 'go' && Array.isArray(m.ids) && typeof m.code === 'string') go(m.z | 0, m.ids.slice(0, 4), m.code.slice(0, 8));
+      else if (m.t === 'go' && Array.isArray(m.ids) && typeof m.code === 'string') go(m.z | 0, m.ids.slice(0, 4), m.code.slice(0, 10));
     }
     return {
       update: update, receive: receive, info: function () { return info; },

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>KABUR DARI SOSOK HITAM</title>
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -79,6 +79,7 @@
     <button class="btn small" id="btnChat">Chat</button>
     <button class="btn small alt" id="btnPlayers">Pemain</button>
     <button class="btn small alt" id="btnMic">Mic</button>
+    <button class="btn small alt" id="btnFs">Layar penuh</button>
   </div>
   <div id="topRight">
     <span id="roomCode"></span>
@@ -98,8 +99,12 @@
   <div id="danger"></div>
   <div id="joy"><div id="knob"></div></div>
   <button id="jump">JUMP</button>
+  <button id="btnRun">LARI</button>
+  <div id="inv"><button id="invTang"><span>🔧</span><small>Tang</small></button><button id="invLadder"><span>🪜</span><small>Tangga</small></button></div>
+  <button id="btnAct" class="hidden"></button>
 </div>
 
+<div id="mini" class="hidden"><div id="miniT">Sambung kabel dengan warna yang sama</div><canvas id="miniC" width="520" height="300"></canvas><button class="btn small alt" id="miniX">Batal</button></div>
 <div id="vig"></div>
 <div id="grain"></div>
 <div id="card"><small></small><b></b></div>
@@ -124,15 +129,15 @@
   window.SUPABASE_URL = 'https://bugwmxikyjkemmifpglm.supabase.co';
   window.SUPABASE_KEY = 'sb_publishable_kb7ZLKIY_C20Y5RwgLDL-Q_0Oyz2jt3';
 </script>
-<script defer src="multiplayer.js?v=14"></script>
+<script defer src="multiplayer.js?v=15"></script>
 <!-- ===== /MULTIPLAYER ===== -->
-<script defer src="models.js?v=14"></script>
-<script defer src="account.js?v=14"></script>
-<script defer src="voice.js?v=14"></script>
-<script defer src="lobby.js?v=14"></script>
-<script defer src="audio.js?v=14"></script>
-<script defer src="stage.js?v=14"></script>
-<script defer src="story.js?v=14"></script>
-<script defer src="game.js?v=14"></script>
+<script defer src="models.js?v=15"></script>
+<script defer src="account.js?v=15"></script>
+<script defer src="voice.js?v=15"></script>
+<script defer src="lobby.js?v=15"></script>
+<script defer src="audio.js?v=15"></script>
+<script defer src="stage.js?v=15"></script>
+<script defer src="story.js?v=15"></script>
+<script defer src="game.js?v=15"></script>
 </body>
 </html>
