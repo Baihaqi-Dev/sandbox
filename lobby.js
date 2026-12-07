@@ -12,9 +12,9 @@
     { name: 'SQUAD', max: 4, wait: 20, fast: 3 }
   ];
   var AREAS = [
-    { name: 'AREA BAB 1', sub: 'Desa yang Lupa Fajar', z: 152, color: 0x4ade80, css: '#4ade80' },
-    { name: 'AREA BAB 2', sub: 'Kabut Lonceng', z: 176, color: 0x60a5fa, css: '#60a5fa' },
-    { name: 'AREA BAB 3', sub: 'Fajar Terakhir', z: 200, color: 0xf87171, css: '#f87171' }
+    { name: 'AREA BAB 1', sub: 'Panggilan dari Desa Kelam', z: 152, color: 0x4ade80, css: '#4ade80' },
+    { name: 'AREA BAB 2', sub: 'Pos Ronda Berdarah', z: 176, color: 0x60a5fa, css: '#60a5fa' },
+    { name: 'AREA BAB 3', sub: 'Siklus ke-37', z: 200, color: 0xf87171, css: '#f87171' }
   ];
   var ZONES = [];
   AREAS.forEach(function (a, ai) { TYPES.forEach(function (t, ti) { ZONES.push({ area: ai, name: t.name, max: t.max, wait: t.wait, fast: t.fast, x: X0 + ti * DX, z: a.z, color: a.color, css: a.css }); }); });
@@ -27,15 +27,15 @@
     var labels = [], beams = [], lastGo = '';
 
     /* ---- model ---- */
-    var floor = new T.Mesh(new T.PlaneGeometry(24, 76), new T.MeshLambertMaterial({ color: 0x4b5563 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.05, 176); floor.userData.noShadow = true; group.add(floor);
+    var floor = new T.Mesh(new T.PlaneGeometry(20, 84), new T.MeshLambertMaterial({ color: 0x4b5563 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.05, 174); floor.userData.noShadow = true; group.add(floor);
     function sprite(w, h, cw, ch) {
       var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
       var s = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), transparent: true, depthWrite: false, fog: false }));
       s.scale.set(w, h, 1); s.userData.cv = cv; return s;
     }
     AREAS.forEach(function (a, ai) {
-      var strip = new T.Mesh(new T.PlaneGeometry(24, 0.5), new T.MeshBasicMaterial({ color: a.color })); strip.rotation.x = -Math.PI / 2; strip.position.set(0, 0.07, a.z - 4.2); strip.userData.noShadow = true; group.add(strip);
+      var strip = new T.Mesh(new T.PlaneGeometry(20, 0.5), new T.MeshBasicMaterial({ color: a.color })); strip.rotation.x = -Math.PI / 2; strip.position.set(0, 0.07, a.z - 4.2); strip.userData.noShadow = true; group.add(strip);
       var sign = sprite(11, 3, 512, 140), g = sign.userData.cv.getContext('2d');
       g.fillStyle = '#000b'; g.fillRect(8, 8, 496, 124); g.textAlign = 'center'; g.fillStyle = a.css; g.font = 'bold 58px sans-serif'; g.fillText(a.name, 256, 66); g.fillStyle = '#e5e7eb'; g.font = '34px sans-serif'; g.fillText(a.sub, 256, 112);
       sign.material.map.needsUpdate = true; sign.position.set(0, 9.5, a.z - 6); group.add(sign);

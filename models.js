@@ -432,13 +432,13 @@
     const yellow = material(0xf2c230);
 
     // Jalan 2 jalur, kerb, trotoar, marka
-    box(material(0xffffff, 'asphalt'), 0, -0.04, 0, 9, 0.18, 440);
+    box(material(0xffffff, 'asphalt'), 0, -0.04, 0, 9, 0.18, 262);
     [-1, 1].forEach((side) => {
-      box(material(0xffffff, 'paving'), side * 5.3, -0.01, 0, 1.4, 0.18, 440);
-      box(white, side * 4.55, 0.02, 0, 0.14, 0.18, 440);
-      box(paint, side * 4.15, 0.06, 0, 0.12, 0.02, 440);
+      box(material(0xffffff, 'paving'), side * 5.3, -0.01, 0, 1.4, 0.18, 262);
+      box(white, side * 4.55, 0.02, 0, 0.14, 0.18, 262);
+      box(paint, side * 4.15, 0.06, 0, 0.12, 0.02, 262);
     });
-    for (let z = -216; z <= 216; z += 6) box(yellow, 0, 0.06, z, 0.18, 0.02, 3);
+    for (let z = -126; z <= 126; z += 6) box(yellow, 0, 0.06, z, 0.18, 0.02, 3);
     for (let x = -3.6; x <= 3.6; x += 1.2) box(paint, x, 0.065, 16, 0.6, 0.02, 3);
 
     // Jendela menghadap jalan: kusen, kaca, palang, ambang, daun jendela

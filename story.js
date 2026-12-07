@@ -6,18 +6,19 @@
   'use strict';
   var Sfx = window.Sfx, ttsOn = true;
   var RUN = 8.6, WALK = 4.6, TIRED = 3.4, STAM = 5, CATCH = 1.7, PICK = 2.4;
-  var SOSOK = 'Sosok Hitam', NARATOR = 'Narator', RADIO = 'Radio · Laras', DIARY = 'Buku Harian', SURAT = 'Surat', WIRYA = 'Pak Wirya', MEMORI = 'Ingatan';
-  var FIXED = { 'Narator': '#94a3b8', 'Radio · Laras': '#fda4af', 'Buku Harian': '#fcd34d', 'Surat': '#fcd34d', 'Sosok Hitam': '#ef4444', 'Pak Wirya': '#fca5a5', 'Ingatan': '#c4b5fd', '???': '#9ca3af', 'Laras': '#fda4af' };
-  var VOICE = { 'Narator': [0.75, 0.9], 'Radio · Laras': [1.35, 1], 'Laras': [1.35, 1], 'Sosok Hitam': [0.05, 0.6], 'Pak Wirya': [0.4, 0.8], 'Buku Harian': [0.9, 0.85], 'Surat': [0.9, 0.85], 'Ingatan': [0.8, 0.8], '???': [0.2, 0.6] };
+  var KADES = 'Kepala Desa', WARKOP = 'Bu Warkop', LOG = 'Buku Log', SOSOK = 'Sosok Hitam', NARATOR = 'Narator', RADIO = 'Radio · Laras', DIARY = 'Buku Harian', SURAT = 'Surat', WIRYA = 'Pak Wirya', MEMORI = 'Ingatan';
+  var FIXED = { 'Narator': '#94a3b8', 'Radio · Laras': '#fda4af', 'Buku Harian': '#fcd34d', 'Surat': '#fcd34d', 'Sosok Hitam': '#ef4444', 'Pak Wirya': '#fca5a5', 'Ingatan': '#c4b5fd', '???': '#9ca3af', 'Laras': '#fda4af', 'Kepala Desa': '#fca5a5', 'Bu Warkop': '#fdba74', 'Buku Log': '#fcd34d' };
+  var VOICE = { 'Narator': [0.75, 0.9], 'Radio · Laras': [1.35, 1], 'Laras': [1.35, 1], 'Sosok Hitam': [0.05, 0.6], 'Pak Wirya': [0.4, 0.8], 'Buku Harian': [0.9, 0.85], 'Surat': [0.9, 0.85], 'Ingatan': [0.8, 0.8], '???': [0.2, 0.6], 'Kepala Desa': [0.35, 0.8], 'Bu Warkop': [1.1, 0.85], 'Buku Log': [0.9, 0.85] };
   var GATE = { x: 0, z: 132 };
   var WHISPERS = ['…jangan menoleh…', '…dia di belakangmu…', '…kami masih di sini…', '…napasmu terdengar…', '…lari…', '…Laras tidak sendirian…'];
 
   function create(api) {
     var T = api.T, $ = function (i) { return document.getElementById(i); };
     var now = function () { return performance.now() / 1000; };
+    var stage = window.Stage.create(api);
     var group = new T.Group(); group.visible = false; api.scene.add(group);
     var st = fresh(), cut = null, subTimer = 0, stamina = STAM, tired = false, timers = [], pendingChap = -1;
-    var mons = [], figs = [], wargaPool = [], objs = [], gate = null, altar = null, pendingKeyStep = null;
+    var cars = {}, mons = [], figs = [], wargaPool = [], objs = [], gate = null, altar = null, pendingKeyStep = null;
     var beat = 0, stepAcc = 0, thudT = 0, whisperT = 0, ambT = 0, flowT = 0, shakeV = 0, lastPos = null, breathT = 0;
 
     function fresh() { return { on: false, ch: 0, step: 0, got: {}, out: {}, esc: {}, caught: false, escaped: false, done: false, gateOpen: false, hold: 0, carding: false, info: '', flowSent: false, allOutT: 0, relic: false, ended: false, endAll: false, menu: false, voted: false, votes: {}, vcOn: false, vcEnd: 0, vcSent: 0, kind: '' }; }
@@ -50,8 +51,14 @@
     function radioTalk(lines) { Sfx.radioOn(); talk(lines.map(function (l) { return [RADIO, l, Sfx.radioBlip]; })); }
 
     /* ================= TAMPILAN ================= */
-    function speak(who, text) { // teks ke suara (TTS bawaan browser, bahasa Indonesia)
-      if (!ttsOn || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    var VKEY = { 'Narator': 'narator', 'Radio · Laras': 'radio', 'Laras': 'radio', 'Sosok Hitam': 'sosok', 'Pak Wirya': 'wirya', 'Buku Harian': 'buku', 'Surat': 'buku', 'Ingatan': 'ingatan', '???': 'bisik', 'Kepala Desa': 'wirya', 'Bu Warkop': 'ingatan', 'Buku Log': 'buku' };
+    function vkey(who) { return VKEY[who] || (who === names().b ? 'b' : 'a'); }
+    function speak(who, text) { // suara bawaan browser
+      if (!ttsOn) return;
+      browserSpeak(who, text);
+    }
+    function browserSpeak(who, text) { // TTS bawaan browser, bahasa Indonesia
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
       try {
         var u = new SpeechSynthesisUtterance(String(text).replace(/[…"]/g, ' ')), v = VOICE[who] || (who === names().b ? [1.2, 1] : [1, 1]);
         u.lang = 'id-ID'; u.pitch = v[0]; u.rate = v[1] * 0.95; u.volume = 1;
@@ -119,7 +126,9 @@
     }
     function endCut() {
       if (!cut) return;
-      var d = cut.done; cut = null; try { window.speechSynthesis.cancel(); } catch (e) {}
+      var d = cut.done; cut = null;
+      if (stageUsed) { stage.hide(); stageUsed = false; if (!st.caught) api.hideMe(false); api.look(st.lk || (CH && CH[st.ch].look)); }
+      try { window.speechSynthesis.cancel(); } catch (e) {}
       $('bars').classList.remove('on'); $('btnSkip').classList.add('hidden'); hideSub(); api.hudHide(false);
       if (d) d();
       if (pendingChap >= 0 && !cut) { var n = pendingChap; pendingChap = -1; startChapter(n); }
@@ -173,6 +182,16 @@
         var orb = new T.Mesh(new T.SphereGeometry(0.3, 10, 8), new T.MeshBasicMaterial({ color: 0xc084fc, fog: false })); g.add(orb);
         var halo = new T.Mesh(new T.TorusGeometry(0.5, 0.03, 6, 16), new T.MeshBasicMaterial({ color: 0xe9d5ff, fog: false })); g.add(halo); color = 0xc084fc;
         g.traverse(function (o) { if (o.isMesh) o.userData.noShadow = true; }); return g;
+      } else if (kind === 'trafo' || kind === 'panel' || kind === 'kabel' || kind === 'seal' || kind === 'page') {
+        var fm = new T.MeshLambertMaterial({ color: 0x6b7280 }), red = new T.MeshBasicMaterial({ color: kind === 'seal' ? 0xa855f7 : 0xdc2626, fog: false });
+        if (kind === 'trafo') { var tb = new T.Mesh(new T.BoxGeometry(1.4, 1.8, 1.2), fm); tb.position.y = 0.9; g.add(tb); [-0.4, 0, 0.4].forEach(function (x) { var ins = new T.Mesh(new T.CylinderGeometry(0.07, 0.1, 0.5, 6), new T.MeshLambertMaterial({ color: 0xd6cfc2 })); ins.position.set(x, 2.05, 0); g.add(ins); }); }
+        else if (kind === 'panel') { var pb = new T.Mesh(new T.BoxGeometry(1.2, 1.8, 0.5), new T.MeshLambertMaterial({ color: 0x9ca3af })); pb.position.y = 0.9; g.add(pb); }
+        else if (kind === 'kabel') { var po = new T.Mesh(new T.CylinderGeometry(0.12, 0.16, 4, 6), new T.MeshLambertMaterial({ color: 0x5b4636 })); po.position.y = 2; g.add(po); var cb = new T.Mesh(new T.BoxGeometry(2.4, 0.1, 0.1), new T.MeshLambertMaterial({ color: 0x111111 })); cb.position.set(1.2, 0.3, 0); cb.rotation.z = -0.4; g.add(cb); }
+        else if (kind === 'seal') { var rg = new T.Mesh(new T.TorusGeometry(0.9, 0.08, 6, 20), red); rg.position.y = 1.2; g.add(rg); var rg2 = new T.Mesh(new T.TorusGeometry(0.5, 0.06, 6, 16), red); rg2.position.y = 1.2; g.add(rg2); }
+        else { var pg = new T.Mesh(new T.BoxGeometry(0.7, 0.04, 0.9), new T.MeshBasicMaterial({ color: 0xf5f0dc, fog: false })); g.add(pg); color = 0xf5f0dc; }
+        if (kind !== 'page' && kind !== 'seal') { var lt = new T.Mesh(new T.SphereGeometry(0.12, 6, 6), red); lt.position.set(0, 1.9, 0.5); g.add(lt); }
+        if (kind !== 'page') color = kind === 'seal' ? 0xa855f7 : 0xdc2626;
+        g.add(beamOf(color, 10)); g.traverse(function (o) { if (o.isMesh) o.userData.noShadow = true; }); return g;
       } else { // shard: pecahan cermin
         g.add(new T.Mesh(new T.OctahedronGeometry(0.5, 0), new T.MeshBasicMaterial({ color: 0x9be7ff, fog: false })));
         g.children[0].scale.set(0.6, 1.2, 0.3); color = 0x9be7ff;
@@ -194,6 +213,7 @@
         gate.add(d); return d;
       });
       group.add(gate);
+      [false, true].forEach(function (b) { var cr = stage.makeCar({ burnt: b }); cr.visible = false; group.add(cr); cars[b ? 'burnt' : 'ok'] = cr; });
       // altar: lingkaran batu + empat tiang + inti bercahaya
       altar = new T.Group();
       var stone = new T.MeshLambertMaterial({ color: 0x4b5563 });
@@ -208,244 +228,244 @@
     function setGateOpen(on) { st.gateOpen = on; gate.userData.lamp.material.color.setHex(on ? 0x22c55e : 0xdc2626); }
 
     /* ================= DATA BAB ================= */
+    var sceneT0 = 0, stageUsed = false;
+    function go(name) { var lk = stage.show(name); stageUsed = true; sceneT0 = cut ? cut.t : 0; api.hideMe(true); api.look(lk); }
+    function stageCam(c, t) { stage.cam(c, t - sceneT0); }
+    function ring() { for (var i = 0; i < 5; i++) (function (k) { setTimeout(function () { Sfx.tone(1500, 1500, 0.1, 'square', 0.13); Sfx.tone(1200, 1200, 0.1, 'square', 0.1, 0.14); }, k * 700); })(i); }
+    var FIX = [{ x: -8, z: -98, kind: 'trafo' }, { x: 8, z: -72, kind: 'panel' }, { x: -9, z: -46, kind: 'kabel' }, { x: 9, z: -20, kind: 'trafo' }, { x: -8, z: 6, kind: 'panel' }, { x: 8, z: 36, kind: 'kabel' }, { x: -9, z: 68, kind: 'trafo' }, { x: 8, z: 102, kind: 'panel' }];
+    function seals() { return FIX.map(function (p) { return { x: p.x, z: p.z, kind: 'seal' }; }); }
+    function prog(cfg, k) { st.lk = Object.assign({}, cfg.look, { hemi: Math.max(0.12, cfg.look.hemi + k) }); api.look(st.lk); }
     function chapters() {
       var C = [];
       // ---------------- BAB 1 ----------------
       C.push({
-        title: 'BAB 1', name: 'Desa yang Lupa Fajar', amb: 'ch1', spawn: { x: 0, z: -118 }, ai: 'chase', monsters: 1,
-        look: { bg: 0x0a0f1c, near: 8, far: 70, hemi: 0.28, sun: 0.2 },
-        warga: [{ x: 4, z: -100 }, { x: -4, z: -84, jump: 1 }, { x: 5, z: -48 }, { x: -4.5, z: -22 }, { x: 4, z: 30, jump: 1 }, { x: -4, z: 95 }],
-        speed: function () { return 4.2 + 0.6 * got(); },
+        title: 'BAB 1', name: 'Panggilan dari Desa Kelam', amb: 'ch1', spawn: { x: 0, z: -122 }, ai: 'chase', monsters: 1,
+        look: { bg: 0x0a0f1c, near: 8, far: 70, hemi: 0.2, sun: 0.2 },
+        car: { x: 6, z: -128, burnt: false },
+        warga: [{ x: 4, z: -100 }, { x: -4, z: -60, jump: 1 }, { x: 5, z: -30 }, { x: -4.5, z: 10 }, { x: 4, z: 52, jump: 1 }, { x: -4, z: 90 }],
+        speed: function () { return 3.8 + 0.5 * got(); },
         intro: function (n) {
-          return mk([
-            [NARATOR, 'Desa Kelam. Dua puluh delapan tahun lalu, seluruh warganya lenyap dalam satu malam.'],
-            [NARATOR, 'Tak ada mayat. Tak ada saksi. Hanya lonceng kecil di ujung desa yang terus berbunyi sampai pagi.'],
-            [NARATOR, 'Malam ini, selembar surat tanpa pengirim sampai ke tangan kalian.'],
-            [SURAT, '"Namaku Laras. Aku masih di desa. Tolong datanglah sebelum fajar. Dan jangan percaya pada apa pun yang berdiri diam di pinggir jalan."', Sfx.paper],
-            [n.a, 'Dua puluh delapan tahun... dan masih ada orang yang hidup di sana?'],
-            [n.b, 'Entah ini jebakan atau permintaan tolong. Tapi kita sudah sampai di sini.'],
-            [n.a, 'Semua lampu mati. Bahkan anjing pun tidak menggonggong.', Sfx.creak],
-            [NARATOR, 'Di kejauhan, sesuatu menyeret kakinya di atas aspal.', Sfx.thud.bind(null, 0.5)],
-            [n.b, '...Kamu dengar itu?'],
-            [NARATOR, 'Cari radio tua di sekitar Bengkel Jaya. Dari sanalah Laras memanggil.']
-          ]);
+          var L = [
+            [NARATOR, 'Kantor PLN Unit Layanan, pukul 20.40. Hujan baru reda, dan kopi di mejamu sudah dingin.', function () { }],
+            [NARATOR, 'Telepon di mejamu berdering. Nomor tidak dikenal.', ring],
+            [n.a, 'Halo, PLN Unit Layanan, selamat malam.'],
+            [KADES, 'Pak... saya Kepala Desa Kelam. Listrik kami mati total sejak sore. Ada delapan titik rusak: trafo, panel, dan kabel putus.', Sfx.radioStatic],
+            [n.b, 'Delapan titik? Itu satu desa penuh, Pak. Besok pagi kami —'],
+            [KADES, 'Jangan besok. Harus malam ini. Sebelum lewat tengah malam. Saya mohon.'],
+            [n.a, 'Desa Kelam... bukannya desa yang dihindari orang?'],
+            [NARATOR, 'Sambungan terputus sendiri. Di layar, durasi panggilan tertulis: 00:00.', Sfx.radioStatic],
+            [NARATOR, 'Kalian mengemasi trafo cadangan, tang, kabel, dan senter. Lalu berangkat.', function () { stage.config({ warkop: true, uturnAt: 0, slow: 9, speed: 14 }); go('mobil'); Sfx.hum(0.08); setTimeout(Sfx.humStop, 400); }],
+            [NARATOR, 'Jalan menuju Desa Kelam menembus hutan pinus. Tak ada lampu jalan. Tak ada kendaraan lain.'],
+            [n.b, 'Sinyal hilang. Peta juga macet di satu titik.'],
+            [n.a, 'Aku lapar sekali... dari siang belum makan.'],
+            [n.b, 'Lihat! Ada lampu di depan. Warkop!', function () { Sfx.chime(); }],
+            [NARATOR, 'Mobil berhenti. Aroma rawon dan kopi menyambut kalian.', function () { go('warkop'); Sfx.creak(); }],
+            [WARKOP, 'Silakan duduk, Nak. Tinggal rawon dan teh hangat. Mau ke mana malam-malam begini?'],
+            [n.a, 'Ke Desa Kelam, Bu. Ada kerusakan listrik.'],
+            [WARKOP, 'Desa Kelam... Sudah dua puluh delapan tahun tak ada yang ke sana. Kalian bukan yang pertama. Dan bukan yang terakhir.', function () { Sfx.whisper(0.8); }],
+            [n.b, 'Jam dindingnya mati, ya, Bu? Sudah pukul 21:12 dari tadi.'],
+            [WARKOP, 'Makan saja dulu. Makanlah. Biar kalian ingat rasanya.', function () { var s = stage.scene('warkop'); if (s) s.figure.visible = true; Sfx.thud(0.6); scare(1); }],
+            [NARATOR, 'Di jendela, sesuatu yang hitam berdiri menatap ke dalam tanpa berkedip. Ketika kalian menoleh lagi, ia menghilang.'],
+            [n.a, 'Ayo pergi. Cepat habiskan, lalu kita jalan.'],
+            [NARATOR, 'Mobil kembali menembus hutan. Lampu warkop mengecil di kaca spion... lalu padam.', function () { stage.config({ warkop: false, uturnAt: 0, slow: 0, speed: 14 }); go('mobil'); }],
+            [NARATOR, 'Dan tiba-tiba, di antara pepohonan, desa itu muncul. Tak satu pun jendelanya menyala. Hanya bulan.', function () { Sfx.growl(0.5); }]
+          ];
+          return mk(L);
         },
-        introCam: function () { return orbit(0, -118, 9, 4, 17, 28); },
+        introCam: function () { stage.config({ warkop: true, uturnAt: 0, slow: 0, speed: 14 }); go('kantor'); return stageCam; },
         steps: [
-          { type: 'item', kind: 'radio', text: 'radio tua', pts: [{ x: -6, z: -70 }],
-            onItem: function () {
-              Sfx.radioStatic(1.2);
-              later(1.2, function () { radioTalk([
-                '...halo? ...kalian datang. Syukurlah. Aku Laras.',
-                'Dengar baik-baik, waktuku sedikit. Gerbang desa terkunci. Ada tiga kunci di jalan setapak kiri dan kanan desa.',
-                'Penjaga desa ini kami sebut Sosok Hitam. Ia buta. Ia mencarimu lewat suara napas dan langkah kaki.',
-                'Kalau ia dekat, berjalanlah pelan. Tapi jangan terlalu lama diam, ia tidak sabaran.',
-                'Dan kalau kalian melihat warga berdiri diam di pinggir jalan... jangan didekati. Mereka bukan lagi warga.'
-              ]); });
-            } },
-          { type: 'item', kind: 'key', text: 'kunci tua', pts: [{ x: -27, z: -40 }, { x: 27, z: 20 }, { x: -27, z: 80 }],
+          { type: 'fix', kind: 'trafo', text: 'titik kerusakan listrik', secs: 3.5, pts: FIX, doneColor: 0x22c55e,
             onItem: function (i, by, n) {
-              if (i === 0) {
-                talk([[DIARY, '12 Agustus 1998. Gagal panen tiga tahun berturut-turut. Pak Wirya, kepala desa, berkata ada "yang bisa menolong" di dalam hutan.', Sfx.paper], [n.a, 'Pak Wirya... kepala desa waktu itu. Kenapa nama itu terasa dingin?']]);
-                activate(0); later(4.5, function () { scare(1); Sfx.growl(0.8); });
-              } else if (i === 1) {
-                talk([[DIARY, 'Dia menjanjikan padi yang lebat, asal setiap purnama kami serahkan satu orang. Wirya yang memilih siapa.', Sfx.paper], [n.b, 'Mereka mengorbankan warganya sendiri?!']]);
-                blackout([160, 90, 130, 70, 260]); Sfx.whisper(); mons[0].next = now() + 5;
-                later(5, function () { radioTalk(['Dia sudah dekat! Terus bergerak, jangan berhenti di satu tempat!']); });
-              } else {
-                talk([[DIARY, 'Malam ini kami melawan. Sosok itu tidak pergi. Ia mengambil semuanya. Termasuk aku.', Sfx.paper], [NARATOR, 'Dari ujung desa terdengar suara gembok jatuh. Gerbang terbuka. LARI!']]);
-                setGateOpen(true); Sfx.siren(); Sfx.gateOpen(); blackout([200, 100, 220]);
+              var c = CH[0]; prog(c, 0.035 * (got()));
+              Sfx.clank();
+              if (i === 0) { talk([[n.a, 'Satu beres. Trafonya hangus dari dalam, seperti dibakar sesuatu.'], [SOSOK, '...ja...ngan...', Sfx.whisper]]); }
+              if (i === 1) { blackout([200, 90, 130]); Sfx.knock(); talk([[n.b, 'Kamu dengar ketukan tadi? Dari dalam panel itu.']]); }
+              if (i === 2) { later(2, function () { scare(1); Sfx.growl(0.8); }); talk([[n.a, 'Kabelnya... putus seperti digigit.']]); }
+              if (i === 3) { activate(0); talk([[n.b, 'Ada yang berdiri di ujung jalan. Tidak bergerak.'], [NARATOR, 'Sosok Hitam mulai berburu. Ia mencari napas dan langkah kalian.', Sfx.stinger]]); }
+              if (i === 4) { blackout([160, 70, 220]); talk([[KADES, 'Bagus... terus. Jangan berhenti.', Sfx.radioStatic], [n.a, 'Dari mana dia bicara? Kita tak bawa radio.']]); }
+              if (i === 5) { later(3, function () { Sfx.whisper(1.2); scare(1); }); talk([[SOSOK, n.a + '... ' + n.b + '...', Sfx.whisper]]); }
+              if (i === 6) { talk([[n.b, 'Tinggal satu lagi. Kenapa jantungku rasanya mau copot?'], [NARATOR, 'Dari semua rumah terdengar bunyi yang sama: ketukan dari dalam dinding.', Sfx.knock]]); }
+              if (i === 7) {
+                prog(c, 0.3); Sfx.chime();
+                talk([[NARATOR, 'Delapan titik tersambung. Lampu-lampu desa menyala satu per satu.', Sfx.hum.bind(null, 0.3)], [KADES, 'Terima kasih... sekarang pulanglah. Jangan menoleh.', Sfx.radioStatic], [NARATOR, 'Di setiap jendela yang menyala, siluet hitam berdiri menghadap kalian. LARI KE MOBIL!', Sfx.siren]]);
+                blackout([120, 60, 120]); later(1, Sfx.humStop);
               }
             } },
-          { type: 'goal', kind: 'gate', x: GATE.x, z: GATE.z, r: 7, text: 'gerbang di ujung jalan' }
+          { type: 'goal', kind: 'car', x: 6, z: -125, r: 7, text: 'mobil di gerbang desa' }
         ],
-        relic: { x: -33, z: -5, name: 'Boneka Laras', hint: 'Satu hal lagi... bonekaku terjatuh di sisi barat desa, di luar jalan setapak. Kalau kalian menemukannya, tolong jangan ditinggal.' },
+        relic: { x: -33, z: -5, name: 'Foto Regu 1998', hint: 'Sebuah foto tua tertinggal di sisi barat desa, di luar jalan. Kalau ketemu, bawa sampai mobil.' },
         endBad: function (n) {
           return mk([
-            [NARATOR, 'Napas dan langkah kalian terlalu keras. Sosok Hitam sudah menunggu di sana sejak tadi.'],
-            [RADIO, 'Aku sudah bilang... jangan sampai ia mendengar...', Sfx.radioStatic],
-            [NARATOR, 'Gerbang menutup kembali dengan dentang besi yang panjang. Kabut menelan jalan di belakang kalian.', Sfx.clank],
-            [n.a, 'Tidak... jalannya hilang!'],
-            [NARATOR, 'Desa Kelam tidak pernah melepaskan siapa pun dengan mudah. Dan malam ini, ia baru saja mulai.', function () { scare(1); }]
+            [NARATOR, 'Sosok Hitam menarik kalian ke dalam gelap. Lampu desa padam, satu per satu.'],
+            [NARATOR, 'Di mobil, radio menyala sendiri.', Sfx.radioStatic],
+            [KADES, 'Terima kasih sudah memperbaikinya. Sekarang aku bebas.', function () { scare(1); }],
+            [NARATOR, 'Kalian terbangun di kursi mobil. Kunci tak ada. Jam di dasbor: 21:12.', Sfx.clank]
           ]);
         },
-        endSecret: function (n) {
-          return mk([
-            [NARATOR, 'Di saku salah satu dari kalian, sebuah boneka kain tua tiba-tiba terasa hangat.'],
-            [RADIO, 'Itu bonekaku... kalian menemukannya! Ayah memberikannya di ulang tahunku yang ketujuh.', Sfx.radioOn],
-            [RADIO, 'Selama boneka itu bersama kalian, ia tak akan bisa sepenuhnya menyakitiku. Terima kasih.'],
-            [NARATOR, 'Gerbang terbuka. Kabut menyingkir sedikit, membukakan jalan. Di kejauhan, Sosok Hitam menunduk seolah mengenali boneka itu.', Sfx.chime],
-            [n.a, 'Dia... tidak mengejar kita?'],
-            [RADIO, 'Ia ingat. Sedikit saja. Itu cukup untuk malam ini.'],
-            [NARATOR, 'Namun saat mereka berbalik, boneka itu menoleh sendiri ke arah desa bagian dalam, dan tersenyum.', function () { Sfx.whisper(1); }]
-          ]);
-        },
-        endGood: function (n) {
-          return mk([
-            [NARATOR, 'Gerbang terbuka. Udara dingin berhembus keluar dari baliknya.'],
-            [n.a, 'Kita berhasil keluar... kan?'],
-            [RADIO, 'Tunggu. Jangan lega dulu.', Sfx.radioOn],
-            [RADIO, 'Gerbang itu bukan jalan keluar. Itu pintu ke desa bagian dalam. Ia menyesatkan siapa pun yang mencoba kabur.'],
-            [NARATOR, 'Kabut turun dari bukit. Dalam sekejap, jalan di belakang mereka lenyap.'],
-            [NARATOR, 'Jauh di dalam kabut, dua titik putih menatap tanpa berkedip.', function () { scare(1); }],
-            [RADIO, 'Ayahku tidak pernah berhenti mencari. Ia... Pak Wirya. Dialah yang kalian sebut Sosok Hitam.', Sfx.radioBlip]
-          ]);
-        },
-        endCam: function () { return stare(GATE.x + 6, GATE.z + 18, GATE.x, GATE.z - 8, 0, 4, 0.1); }
+        endSecret: function (n) { return drive(n, [[NARATOR, 'Dalam saku jaket, ada foto tua. Foto regu PLN, tahun 1998, di depan desa ini.', Sfx.paper], [n.a, 'Itu... wajah kita. Dua puluh delapan tahun lalu?'], [n.b, 'Tapi kita belum sebesar itu. Kita baru lahir...'], [NARATOR, 'Di balik foto tertulis tangan: "Regu yang tidak pernah pulang."', Sfx.whisper]]); },
+        endGood: function (n) { return drive(n, []); },
+        endCam: function (kind) { if (kind === 'bad') return stare(6, -112, 6, -128, 0, 3, 0.05); stage.config({ warkop: false, uturnAt: 34, slow: 0, speed: 14 }); go('mobil'); return stageCam; }
       });
       // ---------------- BAB 2 ----------------
       C.push({
-        title: 'BAB 2', name: 'Kabut Lonceng', amb: 'ch2', spawn: { x: 0, z: 118 }, ai: 'hear', monsters: 1,
-        look: { bg: 0x1b2230, near: 1.5, far: 30, hemi: 0.4, sun: 0.15 },
-        warga: [{ x: 3, z: 90, jump: 1 }, { x: -3, z: 20 }, { x: 4, z: -45, jump: 1 }, { x: -3.5, z: -90 }],
+        title: 'BAB 2', name: 'Pos Ronda Berdarah', amb: 'ch2', spawn: { x: -12, z: -112 }, ai: 'hear', monsters: 1,
+        look: { bg: 0x1b2230, near: 1.5, far: 30, hemi: 0.3, sun: 0.1 },
+        warga: [{ x: 3, z: -80, jump: 1 }, { x: -3, z: -20 }, { x: 4, z: 40, jump: 1 }, { x: -3.5, z: 85 }],
         speed: function () { return 6.3; },
         intro: function (n) {
           return mk([
-            [NARATOR, 'Kabut menelan seluruh desa. Jarak pandang tak sampai tiga puluh langkah.'],
-            [RADIO, 'Aku Laras, putri Pak Wirya. Malam itu aku bersembunyi di sumur tua dekat persimpangan.', Sfx.radioOn],
-            [RADIO, 'Aku selamat... tapi sumur itu tak pernah mengembalikanku ke atas.'],
-            [n.a, 'Dua puluh delapan tahun terjebak di bawah sana?'],
-            [RADIO, 'Waktu berjalan berbeda di sini. Dengarkan: ada empat lonceng yang dulu dipakai ibuku untuk menyegel ayah.'],
-            [RADIO, 'Bunyikan semuanya, dan pintu sumur terbuka dari dalam. Tapi suara lonceng memanggilnya.'],
-            [RADIO, 'Kali ini ia mengejar suara. Lari akan membuatnya langsung menemukanmu. Berjalanlah pelan.'],
-            [n.b, 'Jadi kita harus berjalan di kegelapan, di tengah kabut, sambil membunyikan lonceng?'],
-            [NARATOR, 'Bunyikan empat lonceng. Berjalan pelan. Kabut adalah temanmu... sekaligus musuhmu.']
+            [NARATOR, 'Pos ronda. Gelap total. Hanya napas kalian yang terdengar.'],
+            [n.a, 'Listrik padam lagi. Padahal baru kita nyalakan.'],
+            [n.b, 'Dengar... di luar ada yang berjalan. Pelan sekali.'],
+            [NARATOR, 'Sosok Hitam kini tak lagi mengejar sembarangan. Ia mendengar. Jangan berlari.', Sfx.growl.bind(null, 0.5)],
+            [NARATOR, 'Di kolong bangku, ada sampul buku log PLN yang lapuk. Halamannya tersebar di empat sudut desa.', Sfx.paper],
+            [n.b, 'Kumpulkan halamannya. Kita harus tahu apa yang sebenarnya terjadi.']
           ]);
         },
-        introCam: function () { return orbit(0, 118, 8, 3.5, 15, 26); },
+        introCam: function () { stage.config({ lanternOff: true }); go('pos'); return stageCam; },
         steps: [
-          { type: 'item', kind: 'bell', text: 'lonceng', pts: [{ x: 27, z: 95 }, { x: -27, z: 50 }, { x: 27, z: -5 }, { x: -27, z: -62 }],
+          { type: 'item', kind: 'page', text: 'halaman buku log', pts: [{ x: 27, z: -60 }, { x: -27, z: -10 }, { x: 27, z: 45 }, { x: -27, z: 95 }],
             onItem: function (i, by, n, p) {
-              Sfx.bell(1); alertAt(p.x, p.z);
-              if (i === 0) talk([[RADIO, 'Satu! Ia mendengarnya! Menjauh dari sana, jalan pelan!', Sfx.radioBlip]]);
-              if (i === 1) { talk([[n.a, 'Dingin sekali... tadi ada yang membisikkan namaku.', Sfx.whisper], [n.b, 'Kabut ini bergerak. Seperti bernapas.']]); }
-              if (i === 2) { blackout([200, 120, 160]); talk([[RADIO, 'Tiga! Sedikit lagi! Aku bisa merasakan pintunya bergetar!', Sfx.radioBlip], [NARATOR, 'Di balik kabut, terdengar ratusan langkah kaki yang menyeret serentak.', Sfx.thud.bind(null, 0.7)]]); }
-              if (i === 3) { Sfx.bell(1.4); talk([[RADIO, 'Empat! Cepat ke sumur di dekat persimpangan, sebelah timur jalan!', Sfx.radioBlip]]); }
+              Sfx.paper(); alertAt(p.x, p.z);
+              var pg = [
+                [LOG, 'Log PLN, 14 Agustus 1998. Regu: ' + n.a + ' dan ' + n.b + '. Dipanggil Kepala Desa Wirya untuk memperbaiki delapan titik padam.'],
+                [LOG, 'Setelah titik kedelapan menyala, tanah bergetar. Sesuatu bangun. Pak Wirya berteriak: itu bukan kerusakan, itu segel!'],
+                [LOG, 'Wirya sendiri yang memutus delapan titik itu, sebulan lalu, supaya Yang Hitam kelaparan. Listrik adalah makanannya.'],
+                [LOG, 'Pak Wirya sudah meninggal sebelum kami tiba. Suara di telepon tadi... bukan dia.']
+              ];
+              talk([pg[i]].concat(i === 0 ? [[n.a, 'Itu nama kita.', Sfx.whisper]] : i === 3 ? [[n.b, 'Jadi yang menelepon... Yang Hitam sendiri?', function () { scare(1); }]] : []));
+              if (i === 1) blackout([150, 80, 170]);
             } },
-          { type: 'goal', kind: 'well', x: 12, z: 8, r: 5, text: 'sumur tua di persimpangan' }
+          { type: 'fix', kind: 'panel', text: 'Gardu Induk (tahan untuk memutus aliran)', secs: 8, pts: [{ x: -14, z: 60, kind: 'trafo' }], doneColor: 0x6b7280,
+            onStart: function () { talk([[NARATOR, 'Gardu Induk. Sumber makanan Yang Hitam. Tahan di sana untuk memutus aliran, tapi ia pasti mendengarnya.', Sfx.hum.bind(null, 0.2)]]); },
+            onItem: function (i, by, n) { Sfx.humStop(); Sfx.bell(1); alertAt(-14, 60); mons[0].hunt = true; blackout([200, 100, 200]); talk([[SOSOK, 'KALIAN... KEMBALI...', Sfx.growl], [NARATOR, 'Desa bergetar. Lari ke balai desa!', Sfx.siren]]); } },
+          { type: 'goal', kind: 'balai', x: 0, z: 118, r: 6, text: 'balai desa' }
         ],
-        relic: { x: -33, z: 100, name: 'Surat Ibu', hint: 'Kalau kalian melihat selembar surat berpendar ungu di sisi barat desa, bawalah. Itu tulisan ibuku.' },
+        relic: { x: -33, z: 100, name: 'Arloji Mandor', hint: 'Sebuah arloji tua tertinggal di sisi barat desa. Jarumnya berhenti di 21:12.' },
         endBad: function (n) {
           return mk([
-            [NARATOR, 'Lonceng terakhir terlalu nyaring. Kabut berputar menuju mulut sumur seperti pusaran.'],
-            [n.b, 'Dia... dia ada tepat di atas kita!', function () { Sfx.growl(1); }],
-            [NARATOR, 'Sebuah tangan hitam panjang menjulur ke dalam sumur, menyapu ke segala arah.', function () { scare(1); }],
-            [RADIO, 'Jangan bersuara! Jangan bernapas!', Sfx.radioBlip],
-            [NARATOR, 'Tangan itu menarik tangga ke atas. Kalian terjebak di dasar sumur, bersama Laras, dalam gelap yang abadi.']
+            [NARATOR, 'Balai desa gelap. Di meja, sebuah perekam kaset berputar sendiri.'],
+            [KADES, 'Perbaiki lagi. Kalian pandai. Perbaiki semuanya.', Sfx.radioStatic],
+            [NARATOR, 'Pintu menutup. Dua mata putih muncul dari dalam kegelapan.', function () { scare(1); }]
           ]);
         },
         endSecret: function (n) {
           return mk([
-            [NARATOR, 'Selembar surat lapuk terselip di antara anak tangga sumur. Tulisan tangan seorang ibu.', Sfx.paper],
-            [SURAT, '"Wirya, jika kau membaca ini, ingatlah siapa dirimu sebelum perjanjian itu. Laras menunggumu di rumah."'],
-            [RADIO, 'Ibu... ternyata Ibu sudah tahu ayah akan kembali ke sumur ini.', Sfx.radioOn],
-            [NARATOR, 'Surat itu berpendar. Jauh di atas, di dalam kabut, terdengar seorang lelaki tua terisak.', function () { Sfx.whisper(1); }],
-            [RADIO, 'Ayah masih ada di sana. Kita bisa menyelamatkannya. Kita harus.'],
-            [NARATOR, 'Saat membuka mata, kalian berdiri di tengah desa. Langit memerah, dan kabut mulai menjauh dari kalian.']
+            [NARATOR, 'Arloji tua itu berdenting di tangan ' + n.a + '. Di baliknya terukir namamu dan tanggal 14 Agustus 1998.', Sfx.chime],
+            [n.a, 'Aku... tidak ingat pernah memakai ini. Tapi ini milikku.'],
+            [NARATOR, 'Jarum arloji bergerak mundur. Dan kalian melihat diri sendiri: dua puluh tujuh kali, dua puluh tujuh kali kalian datang ke desa ini.', function () { Sfx.whisper(1); }],
+            [n.b, 'Kita... sudah mati?'],
+            [NARATOR, 'Dari perekam kaset, suara Pak Wirya yang asli terdengar lemah: "...jangan perbaiki... putuskan semuanya..."', Sfx.radioStatic]
           ]);
         },
         endGood: function (n) {
           return mk([
-            [NARATOR, 'Mereka turun ke dalam sumur. Gelap. Sempit. Dan jauh lebih dalam dari yang seharusnya.', Sfx.drip],
-            [n.b, 'Tangga ini tidak ada ujungnya...'],
-            [RADIO, 'Hampir sampai. Di bawah ada cermin ritual. Ayahku memecahnya sendiri supaya tak seorang pun bisa menyegelnya.'],
-            [RADIO, 'Lima pecahan tersebar di desa. Kalau cermin itu utuh kembali, ayah bisa dibebaskan. Atau dihancurkan.'],
-            [NARATOR, 'Cahaya dari atas menghilang. Dari kegelapan di bawah, terdengar suara seseorang menangis.', Sfx.whisper],
-            [n.a, 'Laras? Itu kamu?'],
-            [NARATOR, 'Sesuatu menyentuh bahu mereka dari belakang.', function () { scare(1); }],
-            [NARATOR, 'Saat membuka mata, mereka berdiri di tengah desa. Langit memerah. Fajar sudah dekat, tapi bukan fajar yang mereka kenal.']
+            [NARATOR, 'Balai desa. Di atas meja, perekam kaset berputar. Suara serak seorang lelaki tua.', Sfx.radioStatic],
+            [WIRYA, 'Siapa pun yang mendengar ini... delapan titik itu bukan rusak. Aku sendiri yang memutusnya.'],
+            [WIRYA, 'Jangan perbaiki. Jangan percaya telepon. Putuskan semuanya, sebelum pukul dua belas...', Sfx.radioStatic],
+            [NARATOR, 'Pita kaset kusut dan putus. Listrik di balai desa tiba-tiba menyala sendiri.'],
+            [n.b, 'Dia melihat kita. Dia tahu kita sudah tahu.', function () { Sfx.growl(1); scare(1); }],
+            [NARATOR, 'Dari semua rumah, delapan kabel menyala merah seperti urat. Yang Hitam berdiri di tengah desa dan menatap ke arah kalian.']
           ]);
         },
-        endCam: function () { return stare(12, 22, 12, 8, 0, 5, 0.05); }
+        endCam: function () { return stare(0, 100, 0, 118, 0, 4, 0.05); }
       });
       // ---------------- BAB 3 ----------------
       C.push({
-        title: 'BAB 3', name: 'Fajar Terakhir', amb: 'ch3', spawn: { x: 0, z: 0 }, ai: 'chase', monsters: 2,
-        look: { bg: 0x2b0d12, near: 6, far: 60, hemi: 0.36, sun: 0.25, moon: 0xff7a66 },
+        title: 'BAB 3', name: 'Siklus ke-37', amb: 'ch3', spawn: { x: 0, z: 0 }, ai: 'chase', monsters: 2,
+        look: { bg: 0x2b0d12, near: 6, far: 60, hemi: 0.4, sun: 0.25, moon: 0xff7a66 },
+        car: { x: 6, z: -128, burnt: true },
         warga: [],
-        speed: function () { return st.step >= 2 ? 6.6 : 5.0 + 0.4 * got(); },
+        speed: function () { return Math.max(3.4, 6.4 - 0.35 * got()); },
         intro: function (n) {
           return mk([
-            [NARATOR, 'Langit berwarna darah. Di seluruh desa, lonceng-lonceng berdentang sendiri.'],
-            [RADIO, 'Aku di sini. Aku bisa melihat desa lewat mata kalian.', Sfx.radioOn],
-            [RADIO, 'Pecahan cermin menyimpan ingatan. Setiap kali kalian menyentuhnya, kalian akan melihat apa yang terjadi malam itu.'],
-            [RADIO, 'Kumpulkan lima pecahan, bawa ke altar di tengah desa, lalu tahan di sana sampai cermin menyatu.'],
-            [RADIO, 'Mereka akan datang. Bukan satu... tapi dua.'],
-            [n.a, 'Dua? Satu saja hampir membunuh kita.'],
-            [n.b, 'Kita sudah sejauh ini. Kita selesaikan.'],
-            [NARATOR, 'Kumpulkan lima pecahan cermin. Jangan biarkan fajar menunggu.']
+            [NARATOR, 'Warkop itu muncul lagi, di tengah desa yang seharusnya tak punya warkop.', function () { }],
+            [WARKOP, 'Ini kali ketiga puluh tujuh kalian duduk di sini. Makanlah. Kali ini ingatlah.'],
+            [n.b, 'Tiga puluh tujuh kali?'],
+            [WARKOP, 'Setiap kali Yang Hitam menelepon, kalian berangkat. Memperbaiki. Lalu mati. Lalu mengulang.'],
+            [WARKOP, 'Kalian bukan karyawan PLN malam ini. Kalian regu yang tidak pernah pulang.', function () { Sfx.whisper(1); }],
+            [n.a, 'Jadi ini rumah kita? Mobil yang hangus di gerbang itu...'],
+            [WARKOP, 'Mobil kalian. Putuskan delapan segel itu. Lalu tarik tuas utama gardu. Ia akan melemah setiap kali satu putus.'],
+            [NARATOR, 'Putuskan delapan segel. Tarik tuas utama. Lari ke gerbang.', function () { Sfx.bell(0.6); }]
           ]);
         },
-        introCam: function () { return orbit(0, 0, 10, 4, 18, 26); },
+        introCam: function () { go('warkop'); return stageCam; },
         steps: [
-          { type: 'item', kind: 'shard', text: 'pecahan cermin', pts: [{ x: -27, z: -100 }, { x: 27, z: -45 }, { x: -27, z: 10 }, { x: 27, z: 60 }, { x: -27, z: 105 }],
+          { type: 'fix', kind: 'seal', text: 'segel yang harus diputus', secs: 3.5, pts: seals(), doneColor: 0x6b7280,
             onItem: function (i, by, n) {
-              if (i === 0) activate(0);
-              var memories = [
-                'Laras kecil menggenggam tangan ayahnya di ladang. "Yah, padinya tinggi sekali!" Ayahnya tersenyum. Senyum terakhir yang ia ingat.',
-                'Wirya berdiri di hutan, di hadapan sesuatu tanpa wajah. "Berapa yang kau mau?" tanyanya dengan suara bergetar.',
-                'Purnama pertama. Wirya menunjuk seorang pemuda. "Dia." Tangannya gemetar. Tak seorang pun berani menatapnya.',
-                'Dari balik pintu, Laras melihat ayahnya menangis di depan altar. "Maafkan aku... maafkan aku..." bisiknya berulang-ulang.',
-                'Malam perlawanan. Sosok itu memeluk Wirya. "Kau milikku sekarang." Wirya menoleh pada putrinya: "Lari, Nak. LARI!"'
-              ];
-              Sfx.glass(); blackout([120, 60, 90]); talk([[MEMORI, memories[i], Sfx.whisper]]);
-              if (i === 2) later(7, function () { talk([[RADIO, 'Aku ingat itu... Jangan berhenti. Terus.', Sfx.radioBlip]]); });
-              if (i === 4) later(8, function () { radioTalk(['Semua ingatan terkumpul. Ke altar di tengah desa! Tahan di sana sampai cermin menyatu!']); });
+              var c = CH[2]; prog(c, -0.025 * got()); Sfx.glass();
+              if (i === 0) { activate(0); talk([[SOSOK, 'JANGAN...', Sfx.growl]]); }
+              if (i === 1) { blackout([140, 80, 150]); talk([[n.a, 'Kabel ini langsung dingin. Dia melemah.']]); }
+              if (i === 2) talk([[WIRYA, '(rekaman) Putuskan satu per satu. Jangan berhenti.', Sfx.radioStatic]]);
+              if (i === 3) { activate(1); talk([[NARATOR, 'Satu sosok lagi muncul. Dua Yang Hitam kini memburu, tapi langkah mereka mulai goyah.', Sfx.stinger]]); }
+              if (i === 4) { scare(1); talk([[SOSOK, 'KALIAN MILIKKU...', Sfx.growl]]); }
+              if (i === 5) talk([[n.b, 'Aku ingat sekarang. Mobil itu, hutan itu, telepon itu.']]);
+              if (i === 6) { blackout([100, 60, 100, 60, 300]); talk([[WIRYA, '(rekaman) Tinggal satu... Tinggal satu...']]); }
+              if (i === 7) { talk([[NARATOR, 'Segel terakhir putus. Seluruh desa gelap total. Hanya tuas utama gardu yang masih berpendar.', Sfx.glass]]); }
             } },
-          { type: 'hold', x: 0, z: 78, secs: 10, text: 'altar di tengah desa',
-            onStart: function () { altar.visible = true; activate(1); Sfx.hum(0.2); talk([[NARATOR, 'Altar menyala. Dari dua arah, langkah-langkah berat mendekat.', Sfx.thud.bind(null, 0.8)]]); },
+          { type: 'hold', x: 0, z: 78, secs: 10, text: 'tuas utama gardu',
+            onStart: function () { altar.visible = true; Sfx.hum(0.2); talk([[NARATOR, 'Tuas utama gardu. Tahan di sana. Mereka akan datang, tapi mereka sudah lemah.', Sfx.thud.bind(null, 0.8)]]); },
             onDone: function () {
               Sfx.humStop(); Sfx.glass(); Sfx.bell(1.2); stamina = STAM; tired = false;
               api.look({ bg: 0x7a3b3b, near: 10, far: 120, hemi: 0.65, sun: 0.55 }); setGateOpen(true); Sfx.gateOpen();
-              talk([[RADIO, 'Cermin menyatu! Gerbangnya terbuka. LARI KE GERBANG, SEKARANG!', Sfx.radioBlip]]);
+              talk([[WIRYA, '(rekaman) Selesai. Pulanglah, Nak. Lari ke gerbang!', Sfx.radioStatic]]);
             } },
           { type: 'goal', kind: 'gate', x: GATE.x, z: GATE.z, r: 7, text: 'gerbang desa' }
         ],
-        relic: { x: -33, z: 40, name: 'Cincin Ibu', hint: 'Ada cincin ibuku yang berpendar ungu di sisi barat desa. Kalau kalian menemukannya, bawa ke gerbang. Ayah akan mengenalinya.' },
+        relic: { x: -33, z: 40, name: 'Kartu Pegawai', hint: 'Dua kartu pegawai tertinggal di sisi barat desa. Kalau ketemu, bawa ke gerbang.' },
         endBad: function (n) {
           return mk([
-            [NARATOR, 'Cermin itu retak lagi, tepat sebelum fajar menyentuhnya.', Sfx.glass],
-            [SOSOK, '...ke...mba...li...', Sfx.growl],
-            [NARATOR, 'Dua bayangan hitam menutup gerbang dari kedua sisi. Matahari terbit, tapi tak ada yang melihatnya.'],
-            [RADIO, 'Maafkan aku... maafkan aku, Ayah...', Sfx.radioStatic],
-            [NARATOR, 'Desa Kelam kini bertambah penghuni. Dan di tengah gerbang, sepasang mata putih yang baru terbuka.', function () { scare(1); }]
+            [NARATOR, 'Satu segel gagal diputus. Cahaya merah mengalir kembali ke desa.'],
+            [NARATOR, 'Gelap. Lalu terang. Kalian duduk di kantor PLN. Pukul 20:40.', function () { Sfx.clank(); }],
+            [NARATOR, 'Telepon berdering. Kalian mengangkatnya.', ring],
+            [KADES, 'Halo, Pak... saya Kepala Desa Kelam. Listrik kami mati...', Sfx.radioStatic],
+            [n.a, 'Suara ini... itu suaraku!', function () { scare(2); }],
+            [NARATOR, 'Siklus ke-38 dimulai.']
           ]);
         },
         endSecret: function (n) {
           return mk([
-            [NARATOR, 'Gerbang terbuka. Sosok Hitam menghalangi jalan, tetapi cincin di saku kalian bersinar hangat.', function () { figs[0].visible = true; figs[0].position.set(GATE.x, gate.position.y, GATE.z - 1); figs[0].rotation.y = Math.PI; }],
-            [SOSOK, '...cincin... itu...', function () { Sfx.growl(0.6); }],
-            ['Laras', 'Ayah, itu cincin Ibu. Ayah menyimpannya sampai malam terakhir.', Sfx.radioBlip],
-            [SOSOK, 'Laras... anakku...'],
-            [NARATOR, 'Fajar menyentuh cermin yang utuh. Hitamnya luruh seperti abu, dan Pak Wirya berdiri sebagai lelaki tua yang utuh.', function () { figs[0].visible = false; Sfx.chime(); }],
-            [WIRYA, 'Aku salah. Kutukar semua yang berharga dengan sesuatu yang tak pernah kenyang.'],
-            [NARATOR, 'Radio itu meleleh menjadi kabut emas. Dari dalamnya, seorang perempuan muda melangkah keluar. Laras, kini nyata.'],
-            ['Laras', 'Ayah... aku pulang. Kita pulang.'],
-            [NARATOR, 'Mereka berjalan keluar gerbang bersama fajar pertama setelah dua puluh delapan tahun.', Sfx.win],
-            [NARATOR, 'Dan kali ini, tidak ada yang membuka mata di dalam hutan.']
+            [NARATOR, 'Di gerbang, dua kartu pegawai berpendar di tangan kalian. Tanda tangan di baliknya sama: tanda tangan kalian.', Sfx.chime],
+            [n.b, 'Tiga puluh tujuh tanda tangan. Setiap siklus kita menandatangani sendiri.'],
+            [WIRYA, 'Cukup, Nak. Kalian sudah membayar semuanya.', Sfx.radioBlip],
+            [NARATOR, 'Yang Hitam meluruh seperti abu. Fajar menyentuh mobil hangus itu, dan ia berubah menjadi mobil putih yang utuh.', Sfx.win],
+            [NARATOR, 'Pukul 06:00. Telepon di kantor PLN tidak berdering lagi. Siklus berhenti. Kalian bisa pulang.', function () { Sfx.title(); }]
           ]);
         },
         endGood: function (n) {
           return mk([
-            [NARATOR, 'Gerbang terbuka lebar. Cahaya fajar pertama menyentuh jalan desa.'],
-            [NARATOR, 'Namun di tengah gerbang, berdiri Sosok Hitam. Ia tak bergerak.', function () { figs[0].visible = true; figs[0].position.set(GATE.x, gate.position.y, GATE.z - 1); figs[0].rotation.y = Math.PI; Sfx.growl(1); }],
-            [n.a, 'Dia... menghalangi jalan keluar.'],
-            [RADIO, 'Ayah... ini aku. Laras.', Sfx.radioBlip],
-            [SOSOK, '...Laras...?', Sfx.growl.bind(null, 0.6)],
-            [RADIO, 'Aku tidak marah lagi, Yah. Sudah dua puluh delapan tahun. Cukup.'],
-            [SOSOK, 'Aku hanya... ingin padi itu... tumbuh...'],
-            [NARATOR, 'Cermin yang utuh memantulkan fajar tepat ke wajah sosok itu. Hitamnya mengelupas seperti abu, memperlihatkan seorang lelaki tua yang menangis.', Sfx.chime],
-            [WIRYA, 'Maafkan Ayah, Nak... Maafkan Ayah...'],
-            [NARATOR, 'Ia lenyap bersama kabut terakhir. Desa Kelam bernapas untuk pertama kalinya setelah dua puluh delapan tahun.', function () { figs[0].visible = false; Sfx.win(); }],
-            [RADIO, 'Terima kasih. Sekarang... aku bisa pulang.', Sfx.radioBlip],
-            [n.b, 'Laras? Laras!', Sfx.radioStatic],
-            [NARATOR, 'Radio itu mati selamanya. Tapi di tanah di sampingnya, ada jejak kaki kecil... yang menuju ke dalam hutan.'],
-            [NARATOR, 'Dan jauh di dalam hutan, sesuatu yang lain membuka matanya.', function () { Sfx.stinger(); scare(1); }]
+            [NARATOR, 'Gerbang terbuka. Fajar pertama menyentuh jalan desa.'],
+            [NARATOR, 'Yang Hitam berdiri di tengah gerbang, tapi tubuhnya retak seperti arang.', function () { figs[0].visible = true; figs[0].position.set(GATE.x, gate.position.y, GATE.z - 1); figs[0].rotation.y = Math.PI; Sfx.growl(1); }],
+            [SOSOK, 'Aku... hanya ingin... listrik...'],
+            [n.a, 'Kamu sudah memakan satu desa. Cukup.'],
+            [NARATOR, 'Matahari memecahkan bayangannya. Ia lenyap bersama kabut terakhir.', function () { figs[0].visible = false; Sfx.chime(); }],
+            [NARATOR, 'Bangkai mobil di gerbang berderit pelan. Di dalamnya, dua kerangka berpegangan tangan. Akhirnya mereka boleh beristirahat.', Sfx.win],
+            [NARATOR, 'Siklus berhenti. Tapi satu pertanyaan masih menggantung: siapa yang menekan nomor kantor PLN itu pertama kali?', function () { Sfx.stinger(); scare(1); }]
           ]);
         },
-        endCam: function () { return stare(GATE.x + 4, GATE.z + 20, GATE.x, GATE.z - 2, 0, 3.5, 0.08); }
+        endCam: function (kind) { if (kind === 'bad') { go('kantor'); return stageCam; } if (kind === 'secret') { go('kantor'); return stageCam; } return stare(GATE.x + 4, GATE.z + 20, GATE.x, GATE.z - 2, 0, 3.5, 0.08); }
       });
       return C;
+    }
+    function drive(n, extra) {
+      var L = [
+        [NARATOR, 'Lampu desa menyala. Kalian pulang. Tak seorang pun menoleh ke belakang.'],
+        [n.a, 'Selesai juga. Aku mau tidur seharian.']
+      ].concat(extra).concat([
+        [n.b, 'Tunggu. Jam di dasbor masih 21:12.', function () { Sfx.thud(0.5); }],
+        [NARATOR, 'Pohon pinus lewat. Lewat lagi. Pohon yang sama. Jalan yang sama.'],
+        [n.b, 'Warkop tadi mana? Harusnya kita lewati di sini.'],
+        [n.a, 'Sudah satu jam menyetir. Bensin masih penuh... Ini tidak masuk akal.'],
+        [NARATOR, 'Dua jam. Tiga jam. Jalan hutan tak ada ujungnya.', function () { Sfx.heartbeat(1); }],
+        [n.b, 'Putar balik! Sekarang!'],
+        [NARATOR, 'Mereka berputar. Dan di ujung jalan, lampu-lampu desa yang sama kembali muncul.', function () { Sfx.growl(0.4); }],
+        [n.a, 'Kita tidak bisa pulang. Mengungsi dulu di pos ronda, tunggu pagi.'],
+        [NARATOR, 'Pos ronda itu kosong. Satu lentera tua tergantung di tiang.', function () { stage.config({ lanternOff: false }); go('pos'); }],
+        [n.b, 'Gantian jaga, ya. Aku tidur duluan.'],
+        [NARATOR, 'Menjelang tengah malam, lentera berkedip. Lalu seluruh desa mati listrik.', function () { stage.config({ lanternOff: true }); blackout([300, 100, 400]); Sfx.knock(); }],
+        [SOSOK, '...kalian... belum... selesai...', function () { scare(1); }]
+      ]);
+      return mk(L);
     }
     var CH = null;
     function got() { var c = 0; for (var k in st.got) if (st.got[k]) c++; return c; }
@@ -463,12 +483,14 @@
       mons.forEach(function (m, k) { m.on = false; m.lunge = 0; m.hunt = false; figs[k].visible = false; });
       wargaPool.forEach(function (w, i) { var d = cfg.warga[i]; w.on = !!d; w.done = false; w.whispered = false; if (d) { w.x = d.x; w.z = d.z; w.jump = !!d.jump; w.f.position.set(d.x, api.height(d.x, d.z), d.z); w.f.rotation.y = Math.PI; } w.f.visible = !!d; });
       cfg.steps.forEach(function (s, si) {
-        if (s.type !== 'item') return;
-        s.pts.forEach(function (p, i) { var m = itemModel(s.kind); m.position.set(p.x, api.height(p.x, p.z) + 1.3, p.z); m.userData.base = m.position.y; group.add(m); objs.push({ m: m, step: si, i: i }); });
+        if (s.type !== 'item' && s.type !== 'fix') return;
+        s.pts.forEach(function (p, i) { var fx = s.type === 'fix', m = itemModel(p.kind || s.kind); m.position.set(p.x, api.height(p.x, p.z) + (fx ? 0 : 1.3), p.z); m.userData.base = m.position.y; group.add(m); objs.push({ m: m, step: si, i: i, fix: fx, done: false }); });
       });
-      if (cfg.relic) { var rm = itemModel('relic'); rm.position.set(cfg.relic.x, api.height(cfg.relic.x, cfg.relic.z) + 1.0, cfg.relic.z); rm.userData.base = rm.position.y; group.add(rm); objs.push({ m: rm, step: -1, i: 0 }); }
+      if (cfg.relic) { var rm = itemModel('relic'); rm.position.set(cfg.relic.x, api.height(cfg.relic.x, cfg.relic.z) + 1.0, cfg.relic.z); rm.userData.base = rm.position.y; group.add(rm); objs.push({ m: rm, step: -1, i: 0, done: false }); }
+      cars.ok.visible = cars.burnt.visible = false;
+      if (cfg.car) { var cr = cars[cfg.car.burnt ? 'burnt' : 'ok']; cr.visible = true; cr.position.set(cfg.car.x, api.height(cfg.car.x, cfg.car.z), cfg.car.z); cr.rotation.y = Math.PI / 2; }
       stamina = STAM; tired = false; shakeV = 0; lastPos = null;
-      api.hideMe(false); api.look(cfg.look); api.mood(true); api.flicker(n !== 1);
+      stage.hide(); stageUsed = false; st.lk = null; st.fixT = 0; api.hideMe(false); api.look(cfg.look); api.mood(true); api.flicker(n !== 1);
       Sfx.ambience(cfg.amb);
       var lane = Math.max(0, api.roster().findIndex(function (p) { return p.id === api.id; }));
       api.teleport(cfg.spawn.x + (lane % 5 - 2) * 2.2, cfg.spawn.z + Math.floor(lane / 5) * 2.5);
@@ -476,13 +498,14 @@
       st.carding = true;
       $('fade').style.opacity = 1; setTimeout(function () { $('fade').style.opacity = 0; }, 600);
       var tok = st.token;
+      var introScr = cfg.intro(names()); // dibuat dulu agar suara sempat disiapkan
       card(cfg.title, cfg.name, 4200, function () {
         if (st.token !== tok || !st.on) return;
         st.carding = false;
-        play(cfg.intro(names()), cfg.introCam(), function () {
+        play(introScr, cfg.introCam(), function () {
           beginStep(0);
           if (n === 1) { activate(0); }
-          if (cfg.relic) later(55, function () { radioTalk([cfg.relic.hint]); });
+          if (cfg.relic) later(55, function () { talk([[MEMORI, cfg.relic.hint]]); });
         });
       });
     }
@@ -498,15 +521,15 @@
       if (s.onDone) s.onDone(names());
       beginStep(st.step + 1);
     }
-    function itemsLeft(si) { return objs.filter(function (o) { return o.step === si && o.m.visible; }).length; }
+    function itemsLeft(si) { return objs.filter(function (o) { return o.step === si && !o.done; }).length; }
     function refreshInfo() {
       if (!st.on || st.carding || cut || st.caught || st.escaped) return;
       var cfg = CH[st.ch], s = cfg.steps[st.step], me = api.me(), t = '';
       if (!s || !me) return;
       var px = me.position.x, pz = me.position.z;
-      if (s.type === 'item') {
+      if (s.type === 'item' || s.type === 'fix') {
         var best = 1e9, total = s.pts.length;
-        objs.forEach(function (o) { if (o.step === st.step && o.m.visible) { var d = Math.hypot(o.m.position.x - px, o.m.position.z - pz); if (d < best) best = d; } });
+        objs.forEach(function (o) { if (o.step === st.step && !o.done) { var d = Math.hypot(o.m.position.x - px, o.m.position.z - pz); if (d < best) best = d; } });
         t = cfg.title + ' · ' + s.text + ' ' + (total - itemsLeft(st.step)) + '/' + total + ' · terdekat ' + Math.round(best) + ' m';
       } else if (s.type === 'hold') {
         t = 'Menuju ' + s.text + ' · ' + Math.round(Math.hypot(s.x - px, s.z - pz)) + ' m' + (st.hold > 0 ? ' · ' + Math.round(st.hold / s.secs * 100) + '%' : '');
@@ -522,9 +545,9 @@
       if (st.got[key]) return;
       st.got[key] = true;
       var o = objs.filter(function (x) { return x.step === si && x.i === i; })[0];
-      if (o) o.m.visible = false;
       var cfg = CH[st.ch], s = cfg.steps[si];
-      if (s.kind !== 'bell') Sfx.pickup();
+      if (o) { o.done = true; if (o.fix) o.m.traverse(function (q) { if (q.isMesh && q.material && q.material.color) { q.material = q.material.clone(); q.material.color.setHex(s.doneColor || 0x22c55e); if (q.material.opacity < 0.5) q.material.opacity = 0.05; } }); else o.m.visible = false; }
+      if (s.type === 'item' && s.kind !== 'bell' && s.kind !== 'page') Sfx.pickup();
       if (s.onItem) s.onItem(i, by || 'Seseorang', names(), s.pts[i]);
       if (si === st.step && itemsLeft(si) === 0) later(0.2, function () { if (st.step === si) stepDone(); });
       refreshInfo();
@@ -533,7 +556,7 @@
     function onRelic(by) {
       if (st.relic) return;
       st.relic = true; var cfg = CH[st.ch];
-      objs.forEach(function (o) { if (o.step === -1) o.m.visible = false; });
+      objs.forEach(function (o) { if (o.step === -1) { o.m.visible = false; o.done = true; } });
       Sfx.chime(); Sfx.whisper(0.8);
       talk([[MEMORI, by + ' menemukan ' + cfg.relic.name + '. Benda itu terasa hangat... seperti masih bernapas.']]);
     }
@@ -630,7 +653,7 @@
       if (kind !== 'bad') setGateOpen(true);
       if (st.ch === 2 && kind !== 'bad') { api.mood(false); api.flicker(false); Sfx.ambience(null); mons.forEach(function (m) { m.on = false; }); figs.forEach(function (f) { f.visible = false; }); }
       var sc = (kind === 'good' ? cfg.endGood : kind === 'bad' ? cfg.endBad : cfg.endSecret)(n);
-      play(sc, cfg.endCam(), function () { showEndMenu(kind); });
+      play(sc, cfg.endCam(kind), function () { showEndMenu(kind); });
     }
     function showEndMenu(kind) {
       var titles = { good: 'GOOD ENDING', bad: 'BAD ENDING', secret: 'SECRET ENDING' }, cfg = CH[st.ch], final = st.ch === 2;
@@ -685,11 +708,12 @@
     function update(p, dt, t) {
       if (!st.on || !CH) return;
       if (cut) updateCut(dt);
+      if (stageUsed) stage.tick(dt, cut ? cut.t - sceneT0 : 0);
       if (subTimer > 0) { subTimer -= dt; if (subTimer <= 0) hideSub(); }
       for (var i = timers.length - 1; i >= 0; i--) { var tm = timers[i]; tm.t -= dt; if (tm.t <= 0) { timers.splice(i, 1); if (tm.tok === st.token) tm.fn(); } }
       var cfg = CH[st.ch];
       // item berputar
-      objs.forEach(function (o) { if (o.m.visible) { o.m.rotation.y = t * 1.6; o.m.position.y = o.m.userData.base + Math.sin(t * 2 + o.i) * 0.18; } });
+      objs.forEach(function (o) { if (o.m.visible && !o.fix) { o.m.rotation.y = t * 1.6; o.m.position.y = o.m.userData.base + Math.sin(t * 2 + o.i) * 0.18; } });
       var gd = gate.userData; gd.open += ((st.gateOpen ? 1 : 0) - gd.open) * Math.min(1, dt * 1.2);
       gd.doors[0].position.x = -6.2 - gd.open * 5.4; gd.doors[1].position.x = 6.2 + gd.open * 5.4;
       gd.lamp.scale.setScalar(1 + (st.gateOpen ? 0 : Math.max(0, Math.sin(t * 4)) * 0.3));
@@ -723,13 +747,22 @@
       lastPos = { x: p.x, z: p.z };
       if (tired) { breathT -= dt; if (breathT <= 0) { Sfx.breath(1); breathT = 1.4; } }
       // langkah
-      objs.forEach(function (o) { if (o.step === -1 && o.m.visible && !st.caught && Math.hypot(o.m.position.x - p.x, o.m.position.z - p.z) < PICK) { api.send({ t: 'rel', c: st.ch }); onRelic(api.myName()); } });
+      objs.forEach(function (o) { if (o.step === -1 && !o.done && o.m.visible && !st.caught && Math.hypot(o.m.position.x - p.x, o.m.position.z - p.z) < PICK) { api.send({ t: 'rel', c: st.ch }); onRelic(api.myName()); } });
       var step = cfg.steps[st.step];
       if (step && !st.escaped) {
         if (step.type === 'item') {
           objs.forEach(function (o) {
-            if (o.step === st.step && o.m.visible && Math.hypot(o.m.position.x - p.x, o.m.position.z - p.z) < PICK) { api.send({ t: 'it', c: st.ch, s: o.step, i: o.i }); onItem(o.step, o.i, api.myName(), true); }
+            if (o.step === st.step && !o.done && o.m.visible && Math.hypot(o.m.position.x - p.x, o.m.position.z - p.z) < PICK) { api.send({ t: 'it', c: st.ch, s: o.step, i: o.i }); onItem(o.step, o.i, api.myName(), true); }
           });
+        } else if (step.type === 'fix') {
+          var fo = null; objs.forEach(function (o) { if (o.step === st.step && !o.done && Math.hypot(o.m.position.x - p.x, o.m.position.z - p.z) < 3.2) fo = o; });
+          var hb2 = $('holdBar');
+          if (fo) {
+            if (st.fixO !== fo) { st.fixO = fo; st.fixT = 0; }
+            if (st.fixT === 0) Sfx.hum(0.15);
+            st.fixT += dt; hb2.style.opacity = 1; hb2.firstChild.style.width = Math.min(100, st.fixT / step.secs * 100) + '%'; Sfx.humLevel(Math.min(1, st.fixT / step.secs));
+            if (st.fixT >= step.secs) { st.fixT = 0; st.fixO = null; hb2.style.opacity = 0; Sfx.humStop(); api.send({ t: 'it', c: st.ch, s: o2s(fo), i: fo.i }); onItem(fo.step, fo.i, api.myName(), true); }
+          } else if (st.fixT > 0) { st.fixT = 0; st.fixO = null; hb2.style.opacity = 0; Sfx.humStop(); }
         } else if (step.type === 'hold') {
           var near = targets().some(function (q) { return Math.hypot(q.x - step.x, q.z - step.z) < 3.6; });
           st.hold = near ? st.hold + dt : Math.max(0, st.hold - dt * 0.5);
@@ -754,6 +787,7 @@
       if (nm.m && d < 46 && thudT <= 0) { Sfx.thud(Math.max(0.1, 1 - d / 46)); thudT = (nm.m.hunt || cfg.ai === 'chase' ? 0.5 : 0.9); }
       if (d < CATCH && !st.escaped) caught();
     }
+    function o2s(o) { return o.step; }
     var specI = 0;
     function spectateTick() { /* kamera ditangani camera() */ }
     function camera(c) {
@@ -799,7 +833,7 @@
     function finish() {
       st.on = false; st.token = -1; timers = []; group.visible = false; clearObjs();
       mons.forEach(function (m, k) { m.on = false; if (figs[k]) figs[k].visible = false; });
-      Sfx.ambience(null); Sfx.humStop(); api.danger(0); api.setInfo(''); api.flicker(false); api.hideMe(false);
+      stage.hide(); stageUsed = false; Sfx.ambience(null); Sfx.humStop(); api.danger(0); api.setInfo(''); api.flicker(false); api.hideMe(false);
       $('stam').style.opacity = 0; $('holdBar').style.opacity = 0; hideSub(); api.hudHide(false); $('card').classList.remove('on'); try { window.speechSynthesis.cancel(); } catch (e) {}
       $('bars').classList.remove('on'); $('btnSkip').classList.add('hidden'); cut = null; $('scare').style.display = 'none'; scareBusy = false; $('fade').style.opacity = 0;
     }

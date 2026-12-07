@@ -14,6 +14,7 @@
   var camera = new T.PerspectiveCamera(60, 1, 0.5, 1000);
   var hemi = new T.HemisphereLight(0xffffff, 0x4d7c3a, 0.85); scene.add(hemi);
   var torch = new T.PointLight(0xffd9a0, 0, 9, 2); scene.add(torch); // cahaya pantul kecil di sekitar pemain
+  var fwdV = new T.Vector3();
   var beamLight = new T.SpotLight(0xfff1cf, 0, 55, 0.42, 0.55, 1.2); scene.add(beamLight); scene.add(beamLight.target); // senter first person
   var sun = new T.DirectionalLight(0xffffff, 0.6); sun.position.set(30, 50, 20); scene.add(sun);
   function resize() {
@@ -215,16 +216,18 @@
   function setInfo(t) { if (t !== hudInfo) { hudInfo = t; $('jobInfo').textContent = t; $('jobInfo').style.display = t ? '' : 'none'; } }
   var frozen = function () { return mode === 'match' && story.frozen(); };
   function clearWorld() {
+    ghosts = {};
     Voice.reset();
     playing = false; roster = [];
     others.forEach(function (o) { drop(o.g); }); others.clear();
     if (me) drop(me); me = null; resetJoy(); keys = {}; setInfo('');
   }
   function enterWorld(kind, code, area) {
-    clearWorld();
+    var keepRoster = roster; // daftar pemain dari Net.open jangan hilang (solo tidak menerima event presence lagi)
+    clearWorld(); roster = keepRoster;
     mode = kind; playing = true;
     me = avatar(myColor);
-    vy = 0; grounded = true; camYaw = 0; lastSent = ''; anim = 0;
+    vy = 0; grounded = true; camYaw = 0; lastSent = ''; lastForce = 0; anim = 0; ghosts = {};
     $('log').textContent = '';
     $('chat').classList.add('hidden'); $('players').classList.add('hidden'); $('btnChat').textContent = 'Chat';
     show('hud');
@@ -317,9 +320,26 @@
     Voice.sync(list);
     if (mode === 'lobby') $('roomCode').textContent = 'Lobi ' + lobbyN + ' · ' + list.length + '/16';
   }
-  Net.on.players = syncPlayers;
+  // Daftar pemain = presence Supabase + pemain yang terdeteksi lewat pesan "state" (cadangan bila presence terlambat)
+  var presence = [], ghosts = {};
+  function merged() {
+    var ids = {}, out = presence.slice(), t = performance.now();
+    presence.forEach(function (p) { ids[p.id] = 1; });
+    Object.keys(ghosts).forEach(function (id) {
+      var gh = ghosts[id];
+      if (ids[id] || t - gh.seen > 9000) { delete ghosts[id]; return; }
+      out.push(gh.p);
+    });
+    return out.sort(function (a, b) { return a.joined - b.joined || (a.id < b.id ? -1 : 1); });
+  }
+  Net.on.players = function (list) { presence = list; syncPlayers(merged()); };
   Net.on.status = toast;
   Net.on.state = function (s) {
+    if (s.n && s.id !== Net.id && playing) {
+      var known = !!ghosts[s.id];
+      ghosts[s.id] = { seen: performance.now(), p: { id: s.id, name: String(s.n).slice(0, 14), color: safeColor(s.c), joined: +s.j || 0 } };
+      if (!known && !others.has(s.id)) syncPlayers(merged());
+    }
     var o = others.get(s.id);
     if (!o || ![s.x, s.y, s.z, s.r].every(Number.isFinite)) return;
     o.target.set(s.x, s.y, s.z); o.ry = s.r; o.anim = s.a | 0;
@@ -431,7 +451,7 @@
     var m = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ color: color, side: T.DoubleSide }), count), n = 0;
     while (n < count) {
       var px = rnd() * 130 - 65, pz = rnd() * 320 - 160;
-      if (Models.paved(px, pz)) continue;
+      if (Models.paved(px, pz) || (pz > 128 && Math.abs(px) < 16)) continue;
       dummy.position.set(px, height(px, pz) + y, pz); dummy.scale.setScalar(0.7 + rnd() * 0.8);
       dummy.rotation.y = rnd() * 6; dummy.updateMatrix(); m.setMatrixAt(n++, dummy.matrix);
     }
@@ -514,7 +534,9 @@
   /* ---- Loop ---- */
   var clock = new T.Clock(), want = new T.Vector3();
   function turn(from, to, k) { return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k; }
+  var lastMerge = 0;
   function update(dt, t) {
+    var now0 = performance.now();
     var ix = input.x + (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     var iy = input.y + (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
     var mag = Math.min(1, Math.hypot(ix, iy)), p = me.position;
@@ -542,6 +564,7 @@
     animate(me, anim, dt, t);
     if (mode === 'lobby') { lobby.update(); setInfo(lobby.info()); } else if (mode === 'match') story.update(p, dt, t);
 
+    if (now0 - lastMerge > 3000) { lastMerge = now0; if (Object.keys(ghosts).length || others.size) syncPlayers(merged()); }
     others.forEach(function (o) {
       var k = Math.min(1, dt * 12);
       o.g.position.lerp(o.target, k); o.g.rotation.y = turn(o.g.rotation.y, o.ry, k);
@@ -552,8 +575,9 @@
     var now = performance.now();
     if (now - lastSend >= 100) {
       var s = { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +me.rotation.y.toFixed(2), a: anim };
-      var key = JSON.stringify(s);
-      if ((key !== lastSent || now - lastForce > 2000) && Net.send('state', s)) { lastSent = key; lastForce = now; }
+      var key = JSON.stringify(s), hello = now - lastForce > 1500;
+      if (hello) { s.n = myName; s.c = myColor; s.j = Net.joined || 0; } // salam berkala: nama, warna, waktu masuk
+      if ((key !== lastSent || hello) && Net.send('state', s)) { lastSent = key; lastForce = now; }
       lastSend = now;
     }
 
@@ -563,7 +587,7 @@
     if (mode === 'match' || mode === 'lobby') Voice.update();
     var cin = mode === 'match' && story.camera(camera);
     me.visible = cin && !hiddenMe;
-    if (cin) { beamLight.position.copy(camera.position); beamLight.target.position.set(p.x, p.y + 1, p.z); return; }
+    if (cin) { beamLight.position.copy(camera.position); var fw = camera.getWorldDirection(fwdV); beamLight.target.position.set(camera.position.x + fw.x * 20, camera.position.y + fw.y * 20, camera.position.z + fw.z * 20); return; }
     // first person: kamera di kepala, senter menyorot ke arah pandang
     var cp = Math.cos(camPitch), bob = anim ? Math.sin(t * (anim === 2 ? 14 : 9)) * (anim === 2 ? 0.07 : 0.04) : 0;
     camera.position.set(p.x, p.y + 1.7 + bob, p.z);

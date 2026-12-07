@@ -100,3 +100,5 @@ html,body{background:#05070d}
 #endScreen .btn{min-width:200px}
 #tts button.active{background:#16a34a;box-shadow:inset 0 0 0 2px #fff}
 #tts button{flex:1}
+
+#elStatus{font-size:13px;color:#cbd5e1;min-height:1.3em;word-break:break-word}

@@ -5,7 +5,7 @@
   var MAX = 16, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   var id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   var client = null, room = null, lobby = null, lobbyReady = false, me = null, rooms = [];
-  var Net = window.Net = { id: id, code: null, on: {} };
+  var Net = window.Net = { id: id, code: null, on: {}, joined: 0 };
 
   function emit(name, a) { if (Net.on[name]) Net.on[name](a); }
   function sb() {
@@ -55,7 +55,7 @@
         { config: { presence: { key: id }, broadcast: { self: false } } });
       var done = false, tracked = false;
       room = ch;
-      me = { name: name, color: color, joined: Date.now() };
+      me = { name: name, color: color, joined: Date.now() }; Net.joined = me.joined;
       function fail(msg) {
         if (done) return;
         done = true; clearTimeout(timer);
@@ -63,6 +63,12 @@
         reject(new Error(msg));
       }
       var timer = setTimeout(function () { fail('Gagal terhubung (timeout).'); }, 12000);
+      var sig = '', poll = setInterval(function () { // cek ulang daftar pemain berkala, jaga-jaga event presence terlewat
+        if (room !== ch) return clearInterval(poll);
+        if (!done) return;
+        var l = members(ch), s2 = l.map(function (p) { return p.id; }).join();
+        if (s2 !== sig) { sig = s2; emit('players', l); }
+      }, 1500);
       function ok() {
         if (done) return;
         done = true; clearTimeout(timer);
