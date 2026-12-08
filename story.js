@@ -246,7 +246,7 @@
         title: 'BAB 1', name: 'Panggilan dari Desa Kelam', amb: 'ch1', spawn: { x: 0, z: -122 }, ai: 'chase', monsters: 1,
         look: { bg: 0x0a0f1c, near: 8, far: 70, hemi: 0.2, sun: 0.2 }, calm: true, crowd: true, calmLook: { bg: 0x33406a, near: 30, far: 120, hemi: 0.8, sun: 0.45 },
         car: { x: 6, z: -128, burnt: false },
-        warga: [{ x: 4, z: -100 }, { x: -4, z: -60, jump: 1 }, { x: 5, z: -30 }, { x: -4.5, z: 10 }, { x: 4, z: 52, jump: 1 }, { x: -4, z: 90 }],
+        warga: [],
         speed: function () { return 3.8 + 0.5 * got(); },
         intro: function (n) {
           var L = [
@@ -284,16 +284,13 @@
               if (st.dark) prog(c, 0.035 * k);
               if (k === 1) talk([[n.a, 'Satu beres. Gampang ternyata. Warga desa ramah juga, ya.']]);
               if (k === 2) talk([[n.b, 'Trafo ini hangus dari dalam, seperti dibakar sesuatu. Lanjut.']]);
-              if (k === 3) {
-                startDark(c);
-                talk([[NARATOR, 'Tiba-tiba seluruh lampu desa padam. Warga yang tadi berlalu-lalang lenyap tanpa suara.', Sfx.stinger], [n.a, 'Ke mana semua orang? Tadi masih ramai...'], [SOSOK, '...ja...ngan...', Sfx.whisper]]);
-              }
-              if (k === 4) { activate(0); talk([[n.b, 'Ada yang berdiri di ujung jalan. Tidak bergerak.'], [NARATOR, 'Sosok Hitam mulai berburu. Ia mencari napas dan langkah kalian.', Sfx.stinger]]); }
-              if (k === 5) { blackout([160, 70, 220]); Sfx.knock(); talk([[KADES, 'Bagus... terus. Jangan berhenti.', Sfx.radioStatic], [n.a, 'Dari mana dia bicara? Kita tak bawa radio.']]); }
-              if (k === 6) { later(2, function () { scare(1); Sfx.growl(0.8); }); talk([[n.a, 'Kabelnya... putus seperti digigit.']]); }
-              if (k === 7) { later(3, function () { Sfx.whisper(1.2); scare(1); }); talk([[SOSOK, n.a + '... ' + n.b + '...', Sfx.whisper]]); }
+              if (k === 3) talk([[n.a, 'Sepi juga ya, orang-orangnya masuk rumah semua.']]);
+              if (k === 4) talk([[n.b, 'Kabelnya putus seperti digigit. Aneh.']]);
+              if (k === 5) talk([[n.a, 'Tinggal tiga lagi. Semoga tidak ada masalah.']]);
+              if (k === 6) talk([[n.b, 'Dua lagi. Entah kenapa tengkukku merinding.']]);
+              if (k === 7) talk([[KADES, 'Bagus... tinggal satu. Terus, jangan berhenti.', Sfx.radioStatic], [n.a, 'Dari mana dia bicara? Kita tak bawa radio.']]);
               if (k === 8) {
-                prog(c, 0.3); Sfx.chime();
+                startDark(c); Sfx.chime();
                 talk([[NARATOR, 'Delapan titik tersambung. Lampu-lampu desa menyala satu per satu.', Sfx.hum.bind(null, 0.3)], [KADES, 'Terima kasih... sekarang pulanglah. Jangan menoleh.', Sfx.radioStatic], [NARATOR, 'Di setiap jendela yang menyala, siluet hitam berdiri menghadap kalian. LARI KE MOBIL!', Sfx.siren]]);
                 blackout([120, 60, 120]); later(1, Sfx.humStop);
               }
@@ -317,7 +314,7 @@
       C.push({
         title: 'BAB 2', name: 'Pos Ronda Berdarah', amb: 'ch2', spawn: { x: -12, z: -112 }, ai: 'hear', monsters: 1,
         look: { bg: 0x1b2230, near: 1.5, far: 30, hemi: 0.3, sun: 0.1 },
-        warga: [{ x: 3, z: -80, jump: 1 }, { x: -3, z: -20 }, { x: 4, z: 40, jump: 1 }, { x: -3.5, z: 85 }],
+        warga: [],
         speed: function () { return 6.3; },
         intro: function (n) {
           return mk([
@@ -379,7 +376,7 @@
       });
       // ---------------- BAB 3 ----------------
       C.push({
-        title: 'BAB 3', name: 'Siklus ke-37', amb: 'ch3', spawn: { x: 0, z: 0 }, ai: 'chase', monsters: 2,
+        title: 'BAB 3', name: 'Siklus ke-37', amb: 'ch3', spawn: { x: 0, z: 0 }, ai: 'chase', monsters: 1,
         look: { bg: 0x2b0d12, near: 6, far: 60, hemi: 0.4, sun: 0.25, moon: 0xff7a66 },
         car: { x: 6, z: -128, burnt: true },
         warga: [],
@@ -404,7 +401,7 @@
               if (i === 0) { activate(0); talk([[SOSOK, 'JANGAN...', Sfx.growl]]); }
               if (i === 1) { blackout([140, 80, 150]); talk([[n.a, 'Kabel ini langsung dingin. Dia melemah.']]); }
               if (i === 2) talk([[WIRYA, '(rekaman) Putuskan satu per satu. Jangan berhenti.', Sfx.radioStatic]]);
-              if (i === 3) { activate(1); talk([[NARATOR, 'Satu sosok lagi muncul. Dua Yang Hitam kini memburu, tapi langkah mereka mulai goyah.', Sfx.stinger]]); }
+              if (i === 3) { talk([[NARATOR, 'Yang Hitam terus memburu, tapi langkahnya mulai goyah.', Sfx.stinger]]); }
               if (i === 4) { scare(1); talk([[SOSOK, 'KALIAN MILIKKU...', Sfx.growl]]); }
               if (i === 5) talk([[n.b, 'Aku ingat sekarang. Mobil itu, hutan itu, telepon itu.']]);
               if (i === 6) { blackout([100, 60, 100, 60, 300]); talk([[WIRYA, '(rekaman) Tinggal satu... Tinggal satu...']]); }
@@ -483,7 +480,7 @@
       if (!CH) CH = chapters();
       var cfg = CH[n];
       var keepOn = st.on;
-      st = fresh(); st.on = keepOn; st.ch = n; st.dark = !CH[n].calm; st.tool = null; st.token = (startChapter.tok = (startChapter.tok || 0) + 1);
+      st = fresh(); st.on = keepOn; st.ch = n; st.dark = !CH[n].calm; st.tool = null; api.setLift(null); st.token = (startChapter.tok = (startChapter.tok || 0) + 1);
       timers = []; pendingChap = -1; clearObjs(); ensureStatic();
       group.visible = true; gate.visible = cfg.steps.some(function (s) { return s.kind === 'gate'; }); altar.visible = false;
       altar.position.set(0, api.height(0, 78), 78); setGateOpen(false); gate.userData.open = 0;
@@ -505,7 +502,7 @@
       if (cfg.car) { var cr = cars[cfg.car.burnt ? 'burnt' : 'ok']; cr.visible = true; cr.position.set(cfg.car.x, api.height(cfg.car.x, cfg.car.z), cfg.car.z); cr.rotation.y = Math.PI / 2; }
       stamina = STAM; tired = false; shakeV = 0; lastPos = null;
       stage.hide(); stageUsed = false; st.lk = cfg.calm ? cfg.calmLook : null; st.fixT = 0; api.hideMe(false); api.look(st.lk || cfg.look); api.mood(true); api.flicker(n !== 1 && st.dark);
-      Sfx.ambience(st.dark ? cfg.amb : null);
+      Sfx.ambience(st.dark ? cfg.amb : null); Sfx.gamelan(st.dark ? 'dark' : 'calm');
       var lane = Math.max(0, api.roster().findIndex(function (p) { return p.id === api.id; }));
       api.teleport(cfg.spawn.x + (lane % 5 - 2) * 2.2, cfg.spawn.z + Math.floor(lane / 5) * 2.5);
       $('endScreen').classList.add('hidden'); api.setInfo('');
@@ -560,19 +557,24 @@
     function selTool(t) { st.tool = st.tool === t ? null : t; $('invTang').classList.toggle('sel', st.tool === 'tang'); $('invLadder').classList.toggle('sel', st.tool === 'ladder'); actKey = ''; }
     $('invTang').onclick = function () { selTool('tang'); }; $('invLadder').onclick = function () { selTool('ladder'); };
     function toolStep(p) {
-      var fo = null, bd = 3.4;
-      objs.forEach(function (o) { if (o.step === st.step && !o.done) { var d = Math.hypot(o.m.position.x - p.x, o.m.position.z - p.z); if (d < bd) { bd = d; fo = o; } } });
-      st.near = fo;
+      var fo = st.up || null, bd = 3.4;
+      if (!fo) objs.forEach(function (o) { if (o.step === st.step && !o.done) { var d = Math.hypot(o.m.position.x - p.x, o.m.position.z - p.z); if (d < bd) { bd = d; fo = o; } } });
+      st.near = fo; $('btnDown').classList.toggle('hidden', !st.up);
       if (!fo) { hideAct(); return; }
-      if (fo.high && !fo.ladder) showAct('Pasang Tangga', st.tool === 'ladder', 'Titik tinggi: pilih Tangga di tas');
+      if (st.up) showAct('Perbaiki dengan Tang', st.tool === 'tang', 'Pilih Tang di tas');
+      else if (fo.high && !fo.ladder) showAct('Pasang Tangga', st.tool === 'ladder', 'Titik tinggi: pilih Tangga di tas');
+      else if (fo.high) showAct('Naik Tangga', true, '');
       else showAct('Perbaiki dengan Tang', st.tool === 'tang', 'Pilih Tang di tas');
     }
+    function descend() { st.up = null; st.climb = null; api.setLift(null); $('btnDown').classList.add('hidden'); actKey = ''; }
+    function climb(o) { st.climb = { o: o, t: 0 }; api.teleport(o.m.position.x + 0.45, o.m.position.z + 0.0); hideAct(); }
+    $('btnDown').onclick = descend;
     function placeLadder(o) {
       if (o.ladder) return; o.ladder = true;
       var l = new T.Group(), wood = new T.MeshLambertMaterial({ color: 0xb08040 });
       [-0.32, 0.32].forEach(function (x) { var r = new T.Mesh(new T.BoxGeometry(0.08, 4.6, 0.08), wood); r.position.set(x, 2.3, 0); l.add(r); });
       for (var k = 0; k < 9; k++) { var rg = new T.Mesh(new T.BoxGeometry(0.64, 0.06, 0.06), wood); rg.position.set(0, 0.4 + k * 0.5, 0); l.add(rg); }
-      l.position.set(o.m.position.x + 0.9, o.m.position.y, o.m.position.z); l.rotation.z = 0.2; group.add(l); ladders.push(l); Sfx.clank();
+      l.position.set(o.m.position.x + 0.45, o.m.position.y, o.m.position.z); l.rotation.z = 0; group.add(l); ladders.push(l); Sfx.clank();
     }
     var mini = null;
     var WCOL = ['#ef4444', '#3b82f6', '#eab308', '#22c55e'];
@@ -616,11 +618,11 @@
       $('btnAct').onclick = function () {
         var o = st.near; if (!o || !st.on || frozen()) return;
         if (!this._ok) { api.toast(o.high && !o.ladder ? 'Buka tas, pilih Tangga.' : 'Buka tas, pilih Tang.'); return; }
-        if (o.high && !o.ladder) { placeLadder(o); api.send({ t: 'ld', c: st.ch, s: o.step, i: o.i }); } else openMini(o);
+        if (o.high && !o.ladder) { placeLadder(o); api.send({ t: 'ld', c: st.ch, s: o.step, i: o.i }); } else if (o.high && !st.up) climb(o); else openMini(o);
       };
     })();
     function startDark(cfg) {
-      if (st.dark) return; st.dark = true; st.lk = cfg.look; api.look(cfg.look); api.flicker(true); Sfx.ambience(cfg.amb);
+      if (st.dark) return; st.dark = true; st.lk = cfg.look; api.look(cfg.look); api.flicker(true); Sfx.ambience(cfg.amb); Sfx.gamelan('dark');
       npcs.forEach(function (nh) { nh.visible = false; }); decoCars.forEach(function (dc) { dc.visible = false; });
       wargaPool.forEach(function (w) { if (w.on && !w.done) w.f.visible = true; });
       blackout([300, 120, 200, 90, 500]); Sfx.stinger();
@@ -633,7 +635,7 @@
       st.got[key] = true;
       var o = objs.filter(function (x) { return x.step === si && x.i === i; })[0];
       var cfg = CH[st.ch], s = cfg.steps[si];
-      if (o) { o.done = true; if (o.fix) o.m.traverse(function (q) { if (q.isMesh && q.material && q.material.color && !q.userData.pole) { q.material = q.material.clone(); q.material.color.setHex(s.doneColor || 0x22c55e); if (q.material.opacity < 0.5) q.material.opacity = 0.05; } }); else o.m.visible = false; }
+      if (o) { if (st.up === o) descend(); o.done = true; if (o.fix) o.m.traverse(function (q) { if (q.isMesh && q.material && q.material.color && !q.userData.pole) { q.material = q.material.clone(); q.material.color.setHex(s.doneColor || 0x22c55e); if (q.material.opacity < 0.5) q.material.opacity = 0.05; } }); else o.m.visible = false; }
       if (s.type === 'item' && s.kind !== 'bell' && s.kind !== 'page') Sfx.pickup();
       if (s.onItem) s.onItem(i, by || 'Seseorang', names(), s.pts[i]);
       if (si === st.step && itemsLeft(si) === 0) later(0.2, function () { if (st.step === si) stepDone(); });
@@ -761,7 +763,7 @@
     /* ---- tertangkap / lolos ---- */
     function caught() {
       if (st.caught || st.escaped || cut || st.carding) return;
-      st.caught = true; st.out[api.id] = true; closeMini();
+      st.caught = true; st.out[api.id] = true; closeMini(); descend();
       api.send({ t: 'out' });
       api.hideMe(true);
       scare(2, function () {
@@ -780,7 +782,7 @@
     }
 
     /* ================= PER FRAME ================= */
-    function frozen() { return !st.on || !!cut || st.caught || st.carding || !!st.mini; }
+    function frozen() { return !st.on || !!cut || st.caught || st.carding || !!st.mini || !!st.climb; }
     function move(run, dt) {
       if (run && !tired && stamina > 0) { stamina = Math.max(0, stamina - dt); if (stamina <= 0) { tired = true; Sfx.tired(); } return RUN; }
       stamina = Math.min(STAM, stamina + dt * 1.6);
@@ -793,6 +795,7 @@
       return { m: bm, d: bd };
     }
     function update(p, dt, t) {
+      if (st.climb) { st.climb.t += dt; var ly = Math.min(3.6, st.climb.t * 2.6); api.setLift(ly); if (ly >= 3.6) { st.up = st.climb.o; st.climb = null; actKey = ''; } }
       if (!st.on || !CH) return;
       if (cut) updateCut(dt);
       if (stageUsed) stage.tick(dt, cut ? cut.t - sceneT0 : 0);
@@ -871,7 +874,7 @@
       whisperT -= dt;
       if (whisperT <= 0) { whisperT = 35 + Math.random() * 30; if (!subTimer && st.dark) { say('???', WHISPERS[Math.floor(Math.random() * WHISPERS.length)], '#9ca3af', 2.4); Sfx.whisper(1); } }
       // bahaya
-      var nm = nearestMon(p), d = nm.d, near2 = Math.max(0, 1 - d / 30);
+      var nm = nearestMon(p), d = nm.d, near2 = Math.max(0, 1 - d / 24);
       api.danger(near2); shakeV = near2 > 0.55 ? (near2 - 0.55) * 0.5 : 0;
       beat -= dt;
       if (near2 > 0 && beat <= 0) { Sfx.heartbeat(0.4 + near2); beat = 1.2 - near2 * 0.8; }
@@ -926,12 +929,12 @@
     function finish() {
       st.on = false; st.token = -1; timers = []; group.visible = false; clearObjs();
       mons.forEach(function (m, k) { m.on = false; if (figs[k]) figs[k].visible = false; });
-      stage.hide(); stageUsed = false; closeMini(); $('inv').style.display = 'none'; hideAct(); npcs.forEach(function (nh) { nh.visible = false; }); decoCars.forEach(function (dc) { dc.visible = false; }); Sfx.ambience(null); Sfx.humStop(); api.danger(0); api.setInfo(''); api.flicker(false); api.hideMe(false);
+      stage.hide(); stageUsed = false; closeMini(); $('inv').style.display = 'none'; hideAct(); npcs.forEach(function (nh) { nh.visible = false; }); decoCars.forEach(function (dc) { dc.visible = false; }); Sfx.ambience(null); Sfx.gamelan(null); descend(); Sfx.humStop(); api.danger(0); api.setInfo(''); api.flicker(false); api.hideMe(false);
       $('stam').style.opacity = 0; $('holdBar').style.opacity = 0; hideSub(); api.hudHide(false); $('card').classList.remove('on'); try { window.speechSynthesis.cancel(); } catch (e) {}
       $('bars').classList.remove('on'); $('btnSkip').classList.add('hidden'); cut = null; $('scare').style.display = 'none'; scareBusy = false; $('fade').style.opacity = 0;
     }
     return {
-      begin: begin, finish: finish, update: update, camera: camera, receive: receive, frozen: frozen, move: move,
+      begin: begin, finish: finish, update: update, camera: camera, receive: receive, frozen: function () { return frozen() || !!st.up; }, move: move,
       isActive: function () { return st.on; },
       shake: function () { return shakeV; },
       isOut: function (id) { return !!(st.on && (st.out[id] || st.esc[id])); },

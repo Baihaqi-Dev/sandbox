@@ -59,7 +59,7 @@
 
   var Sfx = {
     unlock: ctx,
-    setOn: function (v) { on = !!v; if (!on) { Sfx.ambience(null); } },
+    setOn: function (v) { on = !!v; if (!on) { Sfx.ambience(null); Sfx.gamelan(null); } },
     isOn: function () { return on; },
     tone: tone, noise: noise,
 
@@ -107,6 +107,23 @@
     lose: function () { [330, 262, 196, 131].forEach(function (f, n) { tone(f, f * 0.97, 1.2, 'sawtooth', 0.09, n * 0.3); }); },
     title: function () { tone(55, 50, 3, 'sine', 0.5); tone(110, 100, 3, 'sawtooth', 0.08); noise(2.5, 0.2, 400, 1, 'lowpass', 0, 'in'); },
 
+    /* ---- backsound gamelan (slendro sintetis) ---- */
+    gamelan: function (mode) {
+      clearTimeout(Sfx._gm); Sfx._gmMode = mode;
+      if (!mode || !ctx()) return;
+      var S = [196, 220, 261.6, 293.7, 349.2, 392, 440, 523.2], beat = 0, step = mode === 'dark' ? 1.35 : 0.8, vol = mode === 'dark' ? 0.05 : 0.07, last = 3;
+      (function next() {
+        Sfx._gm = setTimeout(function () {
+          if (Sfx._gmMode !== mode) return;
+          if (beat % 8 === 0) { tone(73.4, 70, 3.5, 'sine', vol * 1.8); tone(147, 140, 2.5, 'triangle', vol * 0.5); } // gong
+          if (beat % 4 === 2) tone(98, 95, 1.2, 'sine', vol * 1.1); // kempul
+          last = Math.max(0, Math.min(S.length - 1, last + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]));
+          if (mode === 'calm' || Math.random() < 0.7) { var f = S[last]; tone(f, f, 1.4, 'triangle', vol); tone(f * 2.01, f * 2, 0.8, 'sine', vol * 0.35); } // saron
+          if (beat % 2 === 0 && mode === 'calm') { var f2 = S[(last + 3) % S.length] * 2; tone(f2, f2, 0.5, 'sine', vol * 0.4, 0.25); } // peking
+          beat++; next();
+        }, step * 1000);
+      })();
+    },
     /* ---- suasana per bab: angin, jangkrik, musik latar, kejadian acak ---- */
     ambience: function (name) {
       clearTimeout(amb.timer); amb.name = name;
