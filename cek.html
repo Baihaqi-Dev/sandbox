@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="id">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cek Supabase</title></head>
+<body style="font:16px system-ui;padding:16px;word-break:break-word">
+<h3>Cek koneksi Supabase</h3>
+<pre id="out" style="white-space:pre-wrap"></pre>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+var URL_ = 'https://bugwmxikyjkemmifpglm.supabase.co';
+var KEY = 'sb_publishable_kb7ZLKIY_C20Y5RwgLDL-Q_0Oyz2jt3';
+function log(t) { document.getElementById('out').textContent += t + '\n'; }
+log('Panjang key: ' + KEY.length);
+fetch(URL_ + '/auth/v1/settings', { headers: { apikey: KEY } })
+  .then(function (r) { return r.text().then(function (b) { log('Tes key: HTTP ' + r.status + (r.ok ? ' (key diterima)' : ' ' + b)); }); })
+  .catch(function (e) { log('Tes key: server tidak terjangkau - ' + e.message); });
+if (!window.supabase) log('SDK gagal dimuat');
+else supabase.createClient(URL_, KEY).channel('cek').subscribe(function (s, e) {
+  log('Realtime: ' + s + (e && e.message ? ' - ' + e.message : ''));
+});
+</script>
+</body>
+</html>
