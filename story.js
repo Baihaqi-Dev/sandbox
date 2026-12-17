@@ -1,263 +1,264 @@
-/* story.js — mesin balapan "ONTHEL SIM" (nama file dipertahankan agar game.js tetap kompatibel).
-   Mode 'solo'  : balapan melawan bot di room pribadi.
-   Mode 'online': dunia terbuka publik. Masuk lingkaran start -> hitung mundur bersama -> balapan antar pemain.
-   Koin hadiah disimpan lewat Bike (localStorage). */
+/* story.js — mesin dunia terbuka BMX (nama file dipertahankan agar game.js tetap kompatibel).
+   Solo: dunia terbuka pribadi, balap drag melawan 3 bot. Online: dunia terbuka publik, balap drag antar pemain.
+   Titik balap = lingkaran hijau di garis start (lintasan lurus). Koin hadiah disimpan lewat Bike (localStorage). */
 (function () {
   'use strict';
-  var Sfx = window.Sfx, ttsOn = true, B = window.Bike;
-  var WALK = 4.4, PICK = 2.6, CPR = 5, PAD = { x: 0, z: -112, r: 6 };
-  var KOM = 'Komentator';
-  function pts(l) { return l.map(function (p) { return { x: p[0], z: p[1] }; }); }
-  var TRACKS = [
-    { name: 'Desa Lurus', limit: 120, mult: 1, bots: [7.2, 8.2, 9.0], cps: pts([[4, -96], [-4, -68], [4, -40], [-4, -12], [4, 16], [-4, 44], [4, 72], [-4, 100], [0, 122]]), pads: [[0, -80], [0, -20], [0, 40]] },
-    { name: 'Grand Prix Kampung', limit: 190, mult: 1.6, bots: [7.8, 8.8, 9.8], cps: pts([[-4, -88], [4, -56], [-4, -24], [4, 8], [-4, 40], [4, 72], [-4, 104], [4, 120], [-4, 90], [4, 56], [-4, 20], [4, -16], [-4, -52], [4, -90], [0, -112]]), pads: [[0, -70], [0, 0], [0, 80], [0, 110], [0, 30], [0, -60]] }
-  ];
+  var Sfx = window.Sfx, ttsOn = true, B = window.Bike, C = window.City;
+  var PICK = 2.6, PADR = 7, ARR = ['⬆', '↗', '➡', '↘', '⬇', '↙', '⬅', '↖'];
   var REWARD_SOLO = [300, 180, 100, 50], REWARD_ON = [500, 300, 200, 100];
-  var COINS = [[-8, -100], [8, -85], [-8, -60], [8, -45], [-8, -25], [8, -5], [-8, 15], [8, 30], [-8, 50], [8, 65], [-8, 85], [8, 100], [-27, -50], [27, -20], [-27, 20], [27, 50], [-27, 80], [27, 100], [-20, 110], [20, -100]];
-  var BOTCOL = ['#ef4444', '#3b82f6', '#f59e0b'], BOTNAME = ['Bot Budi', 'Bot Sari', 'Bot Jago'];
+  var BOTCOL = ['#ef4444', '#3b82f6', '#f59e0b'], BOTNAME = ['Bot Budi', 'Bot Sari', 'Bot Jago'], NPCCOL = ['#a78bfa', '#34d399', '#fbbf24', '#f87171', '#60a5fa', '#f472b6'];
 
   function create(api) {
     var T = api.T, $ = function (i) { return document.getElementById(i); };
-    var now = function () { return performance.now() / 1000; };
     var group = new T.Group(); group.visible = false; api.scene.add(group);
-    var st = fresh(), timers = [], subTimer = 0, stamina = 10, tired = false, bs = null, curSpeed = 0;
-    var marker = null, padMark = null, pads = [], coinObjs = [], bikes = {}, bcode = {}, fpBike = null, bots = [], stepAcc = 0, ambT = 0, tickT = 0, breathT = 0, lastPos = null, bkT = 0;
+    var st = fresh(), timers = [], subTimer = 0, bs = null, fpBike = null, tok = 0;
+    var v = 0, stamina = 10, tired = false, sprinting = false, standing = false, standK = 0, movedNow = false, bumpT = 0, bkT = 0, tickT = 0, infoT = 0, breathT = 0, stepAcc = 0, lastPos = null;
+    var pads = [], coinObjs = [], bikes = {}, bcode = {}, bots = [], npcs = [], finMark = null, built = false;
 
-    function fresh() { return { on: false, kind: '', track: 0, token: 0, race: null, boost: 0, padSet: {}, cd: null, padLeft: -1, padTr: 0, inPad: false, menu: false, results: false }; }
-    function later(sec, fn) { timers.push({ t: sec, fn: fn, tok: st.token }); }
-    function names() { var r = api.roster(); return { a: r[0] ? r[0].name : 'Kamu', b: r[1] ? r[1].name : 'Temanmu' }; }
+    function fresh() { return { on: false, kind: '', race: null, padSet: [{}, {}, {}, {}, {}, {}], inPad: -1, hold: 0, cd: null, padInfo: null, results: false }; }
+    function later(sec, fn) { timers.push({ t: sec, fn: fn, tok: tok }); }
+    function fmt(sec) { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); }
 
-    /* ---- subtitle singkat + TTS (hitung mundur, hasil) ---- */
+    /* ---- komentator ---- */
     function speak(text) {
       if (!ttsOn || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-      try { var u = new SpeechSynthesisUtterance(String(text)); u.lang = 'id-ID'; u.pitch = 1.25; u.rate = 1.1; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } catch (e) {}
+      try { var u = new SpeechSynthesisUtterance(String(text)); u.lang = 'id-ID'; u.pitch = 1.2; u.rate = 1.1; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } catch (e) {}
     }
-    function say(text, dur) { speak(text); var el = $('sub'); el.textContent = ''; var b = document.createElement('b'); b.textContent = KOM + ': '; b.style.color = '#86efac'; el.appendChild(b); el.appendChild(document.createTextNode(text)); el.style.opacity = 1; subTimer = dur || 2.5; }
+    function say(text, dur) { speak(text); var el = $('sub'); el.textContent = ''; var b = document.createElement('b'); b.textContent = 'Komentator: '; b.style.color = '#86efac'; el.appendChild(b); el.appendChild(document.createTextNode(text)); el.style.opacity = 1; subTimer = dur || 2; }
     function hideSub() { $('sub').style.opacity = 0; subTimer = 0; }
     function ring() { Sfx.tone(2600, 2600, 0.25, 'sine', 0.12); Sfx.tone(3100, 3000, 0.3, 'sine', 0.08, 0.09); }
-    function fmt(sec) { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); }
 
     /* ---- model dunia ---- */
     function beamOf(color, h) { var m = new T.Mesh(new T.CylinderGeometry(0.5, 0.5, h, 12, 1, true), new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.28, fog: false, depthWrite: false, side: T.DoubleSide })); m.position.y = h / 2; m.userData.noShadow = true; return m; }
     function ringMarker(color, r) {
       var g = new T.Group(), rg = new T.Mesh(new T.TorusGeometry(r - 0.4, 0.2, 8, 36), new T.MeshBasicMaterial({ color: color, fog: false })); rg.rotation.x = Math.PI / 2; rg.position.y = 0.3; rg.userData.noShadow = true; g.add(rg);
-      var bm = beamOf(color, 14); g.add(bm); g.userData.ring = rg; g.userData.beam = bm; return g;
+      var bm = beamOf(color, 16); g.add(bm); g.userData.ring = rg; g.userData.beam = bm; return g;
     }
-    function coinModel() { var g = new T.Group(), c = new T.Mesh(new T.CylinderGeometry(0.4, 0.4, 0.08, 16), new T.MeshLambertMaterial({ color: 0xfacc15 })); c.rotation.x = Math.PI / 2; c.userData.noShadow = true; g.add(c); g.add(beamOf(0xfacc15, 5)); return g; }
-    function ensureStatic() {
-      if (marker) return;
-      marker = ringMarker(0xfacc15, CPR); marker.visible = false; group.add(marker);
-      padMark = ringMarker(0x22c55e, PAD.r); group.add(padMark);
+    function coinModel() { var g = new T.Group(), c = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, 0.09, 16), new T.MeshLambertMaterial({ color: 0xfacc15 })); c.rotation.x = Math.PI / 2; c.userData.noShadow = true; g.add(c); g.add(beamOf(0xfacc15, 5)); return g; }
+    function buildStatic() {
+      if (built) return; built = true;
       fpBike = B.fp(T); api.attachCam(fpBike);
+      C.SPOTS.forEach(function (s) { var m = ringMarker(0x22c55e, PADR); m.position.set(s.sx, api.height(s.sx, s.sz), s.sz); group.add(m); pads.push(m); });
+      finMark = ringMarker(0xef4444, 5); finMark.visible = false; group.add(finMark);
     }
-    function setMarker(x, z, color) { if (x === null) { marker.visible = false; return; } marker.position.set(x, api.height(x, z), z); marker.visible = true; marker.userData.ring.material.color.setHex(color); marker.userData.beam.material.color.setHex(color); }
     function bikeFor(id) {
       var code = bcode[id] || '';
       if (!bikes[id] || bikes[id].userData.code !== code) {
         if (bikes[id]) group.remove(bikes[id]);
-        var b = B.build(T, code ? B.decode(code) : B.cur()); b.userData.code = code; group.add(b); bikes[id] = b;
+        var b = B.build(T, B.decode(code || '00000000000000|')); b.userData.code = code; group.add(b); bikes[id] = b;
       }
       return bikes[id];
     }
     function clearWorld() {
-      pads.forEach(function (p) { group.remove(p.m); }); pads = [];
       coinObjs.forEach(function (c) { group.remove(c.m); }); coinObjs = [];
       bots.forEach(function (b) { group.remove(b.bike); api.drop(b.g); }); bots = [];
-    }
-    function buildPads(list) {
-      list.forEach(function (p) {
-        var pg = new T.Group(); for (var k = 0; k < 3; k++) { var ch = new T.Mesh(new T.PlaneGeometry(3.4, 1.0), new T.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.85, fog: false })); ch.rotation.x = -Math.PI / 2; ch.position.set(0, 0.12, k * 1.3 - 1.3); ch.userData.noShadow = true; pg.add(ch); }
-        pg.position.set(p[0], api.height(p[0], p[1]), p[1]); group.add(pg); pads.push({ m: pg, x: p[0], z: p[1] });
-      });
+      npcs.forEach(function (n) { api.drop(n.g); }); npcs = [];
     }
 
-    /* ---- alur ---- */
+    /* ---- masuk dunia ---- */
     function begin(opt) {
-      opt = opt || { kind: 'solo', track: 0 };
-      var keep = st.on; st = fresh(); st.on = true; st.kind = opt.kind; st.track = opt.track | 0; st.token = (begin.tok = (begin.tok || 0) + 1);
-      timers = []; ensureStatic(); clearWorld(); group.visible = true; bkT = 0;
-      bs = B.stats(); stamina = bs.stam; tired = false; lastPos = null; curSpeed = 0;
+      opt = opt || { kind: 'solo' };
+      st = fresh(); st.on = true; st.kind = opt.kind; tok++;
+      timers = []; buildStatic(); clearWorld(); group.visible = true; bkT = 0;
+      bs = B.stats(); stamina = bs.stam; tired = false; v = 0; standing = false; standK = 0; lastPos = null;
       fpBike.visible = true; api.hideMe(false); api.mood(false); api.flicker(false); Sfx.ambience(null); Sfx.gamelan('calm');
-      $('endScreen').classList.add('hidden'); hideSub();
-      if (st.kind === 'solo') startSolo(); else startOnline();
+      pads.forEach(function (m) { m.visible = true; });
+      $('endScreen').classList.add('hidden'); hideSub(); $('btnStand').classList.remove('on');
+      var sp = C.spawn || { x: 3, z: -104 }; api.teleport(sp.x, sp.z); api.face(0);
+      C.coins.forEach(function (c) { var m = coinModel(); m.position.set(c.x, api.height(c.x, c.z) + 1.2, c.z); group.add(m); coinObjs.push({ m: m, x: c.x, z: c.z, v: c.v, back: 0 }); });
+      C.walks.forEach(function (w, i) { for (var k = 0; k < 2; k++) { var g = api.avatar(NPCCOL[(i + k) % NPCCOL.length], null); npcs.push({ g: g, w: w, len: Math.hypot(w[2] - w[0], w[3] - w[1]), sp: 1.2 + ((i * 7 + k * 3) % 5) * 0.15, off: (i * 37 + k * 91) % 100 }); } });
+      if (st.kind === 'online') api.send({ t: 'bk', b: B.code() });
+      api.setInfo(''); api.toast(st.kind === 'solo' ? 'Dunia terbuka · masuk lingkaran hijau untuk balap drag' : 'Server publik · masuk lingkaran hijau untuk balap drag');
     }
-    function gridPos(i) { return { x: (i % 5 - 2) * 2.2, z: -122 - Math.floor(i / 5) * 2.8 }; }
-    function startSolo() {
-      var tr = TRACKS[st.track]; buildPads(tr.pads); padMark.visible = false;
-      var gp = gridPos(1); api.teleport(gp.x, gp.z); api.face(0);
-      bots = [];
-      for (var i = 0; i < 3; i++) {
-        var col = BOTCOL[i], g = api.avatar(col, BOTNAME[i]), bk = B.build(T, B.decode(['r' + Math.min(3, st.track + i), 'w' + Math.min(3, i + st.track), 'h' + (i % 4), 's' + (i % 4), 'c' + Math.min(3, i + st.track)].join('.') + '|'));
-        group.add(bk); var p0 = gridPos(i < 1 ? 0 : i + 1);
-        bots.push({ g: g, bike: bk, x: p0.x, z: p0.z, base: tr.bots[i] * (0.97 + Math.random() * 0.06), d: 0, fin: 0, lane: p0.x, name: BOTNAME[i] });
+
+    /* ---- balap drag ---- */
+    function lanePos(s, lane) { var rx = Math.cos(s.yaw), rz = -Math.sin(s.yaw), o = (lane - 1.5) * 2.4; return { x: s.sx + rx * o - s.dx * 1.5, z: s.sz + rz * o - s.dz * 1.5 }; }
+    function prog(s, x, z) { return (x - s.sx) * s.dx + (z - s.sz) * s.dz; }
+    function limitOf(s) { return s.L / 4.2 + 20; }
+    function startRace(spot, ids, solo) {
+      var s = C.SPOTS[spot]; ids = ids.slice().sort();
+      var lane = solo ? 1 : Math.max(0, ids.indexOf(api.id));
+      var lp = lanePos(s, lane); api.teleport(lp.x, lp.z); api.face(s.yaw);
+      v = 0; stamina = bs.stam; tired = false;
+      st.race = { spot: spot, ids: ids, count: 4.6, running: false, time: 0, done: false, order: [], fin: {}, dnf: {} };
+      st.cd = null; st.padInfo = null; st.hold = 0;
+      bots.forEach(function (b) { group.remove(b.bike); api.drop(b.g); }); bots = [];
+      if (solo) {
+        for (var i = 0; i < 3; i++) {
+          var ln = [0, 2, 3][i], g = api.avatar(BOTCOL[i], BOTNAME[i]), bk = B.build(T, B.decode(String(i % 3).repeat(4) + '0000000000|'));
+          group.add(bk); bots.push({ g: g, bike: bk, d: 0, v: 0, top: [6.9, 7.7, 8.5][i] * (0.97 + Math.random() * 0.06), fin: 0, name: BOTNAME[i], lane: ln, noise: Math.random() * 6 });
+        }
       }
-      var path = [{ x: 0, z: -122 }].concat(tr.cps), cum = [0];
-      for (var k = 1; k < path.length; k++) cum.push(cum[k - 1] + Math.hypot(path[k].x - path[k - 1].x, path[k].z - path[k - 1].z));
-      st.path = path; st.cum = cum; st.total = cum[cum.length - 1];
-      st.race = { ids: [api.id], track: st.track, count: 4.6, running: false, time: 0, cp: 0, done: false, order: [], fin: {} };
-      setMarker(null); api.setInfo(tr.name + ' · bersiap...'); api.toast(tr.name + ' · lawan 3 bot');
+      finMark.position.set(s.ex, api.height(s.ex, s.ez), s.ez); finMark.visible = false;
+      pads.forEach(function (m) { m.visible = false; });
+      api.toast('Balap drag ' + s.name + ' · ' + Math.round(s.L) + ' m');
     }
-    function startOnline() {
-      padMark.visible = true; padMark.position.set(PAD.x, api.height(PAD.x, PAD.z), PAD.z);
-      var sx = (Math.random() - 0.5) * 8; api.teleport(sx, -100); api.face(0);
-      COINS.forEach(function (c, i) { var m = coinModel(); m.position.set(c[0], api.height(c[0], c[1]) + 1.1, c[1]); group.add(m); coinObjs.push({ m: m, x: c[0], z: c[1], back: 0 }); });
-      st.race = null; api.setInfo('Dunia terbuka · masuk lingkaran hijau untuk balapan');
-      api.send({ t: 'bk', b: B.code() });
+    function rewardFor(rank, s) {
+      var tbl = st.kind === 'solo' ? REWARD_SOLO : REWARD_ON, mult = s.L / 250;
+      return Math.round(tbl[Math.min(3, rank - 1)] * mult);
     }
-    function racePath(tr) {
-      var path = [{ x: 0, z: -122 }].concat(TRACKS[tr].cps), cum = [0];
-      for (var k = 1; k < path.length; k++) cum.push(cum[k - 1] + Math.hypot(path[k].x - path[k - 1].x, path[k].z - path[k - 1].z));
-      st.path = path; st.cum = cum; st.total = cum[cum.length - 1];
-    }
-    function startRace(tr, ids) {
-      st.track = tr; racePath(tr);
-      var lane = Math.max(0, ids.indexOf(api.id)), gp = gridPos(lane); api.teleport(gp.x, gp.z); api.face(0);
-      st.race = { ids: ids.slice(), track: tr, count: 4.6, running: false, time: 0, cp: 0, done: false, order: [], fin: {}, dnf: {} };
-      st.cd = null; st.padLeft = -1; setMarker(null); padMark.visible = false; stamina = bs.stam; tired = false;
-      api.toast('Balapan ' + TRACKS[tr].name + ' · ' + ids.length + ' pemain');
-    }
-
-    /* ---- hasil ---- */
-    function showResult(rank, total, ms, reward, dnf) {
+    function showResult(rank, total, ms, reward, dnf, s) {
       st.results = true;
-      var el = $('endScreen'); el.classList.remove('hidden'); el.classList.toggle('win', !dnf && rank <= 3); el.classList.toggle('secret', false);
+      var el = $('endScreen'); el.classList.remove('hidden'); el.classList.toggle('win', !dnf && rank <= 3); el.classList.remove('secret');
       $('endTitle').textContent = dnf ? 'WAKTU HABIS' : (rank === 1 ? 'JUARA 1!' : 'FINISH · PERINGKAT ' + rank);
-      var s = B.state();
-      $('endText').textContent = TRACKS[st.track].name + '\n\n' + (dnf ? 'Kamu tidak sempat finish.' : 'Peringkat ' + rank + ' dari ' + total + ' · waktu ' + ms.toFixed(1) + ' dtk') + '\nHadiah: +' + reward + ' 🪙  (total ' + s.coins + ')';
+      $('endText').textContent = s.name + ' · ' + Math.round(s.L) + ' m\n\n' + (dnf ? 'Kamu tidak sempat finish.' : 'Peringkat ' + rank + ' dari ' + total + ' · waktu ' + ms.toFixed(1) + ' dtk') + '\nHadiah: +' + reward + ' 🪙  (total ' + B.state().coins + ')';
       $('voteInfo').textContent = '';
-      var nb = $('btnNext'); nb.classList.remove('hidden'); nb.disabled = false; nb.textContent = st.kind === 'solo' ? 'Balap Lagi' : 'Lanjut Keliling';
-      st.menu = true; if (dnf) Sfx.lose(); else Sfx.win();
+      var nb = $('btnNext'); nb.classList.remove('hidden'); nb.disabled = false; nb.textContent = 'Lanjut Keliling';
+      if (dnf) Sfx.lose(); else Sfx.win();
     }
-    $('btnNext').onclick = function () {
-      if (!st.on || !st.results) return;
-      st.results = false; $('endScreen').classList.add('hidden');
-      if (st.kind === 'solo') begin({ kind: 'solo', track: st.track }); else { st.race = null; padMark.visible = true; api.setInfo(''); }
-    };
+    $('btnNext').onclick = function () { if (!st.on) return; st.results = false; $('endScreen').classList.add('hidden'); endRace(); };
     function finishRace(dnf) {
-      var r = st.race; if (!r || r.done) return; r.done = true; setMarker(null);
-      var tr = TRACKS[st.track], me = api.id, rank, total, reward = 0;
-      if (st.kind === 'solo') {
-        var ahead = bots.filter(function (b) { return b.fin > 0; }).length; rank = ahead + 1; total = 4;
-        reward = dnf ? 10 : Math.round(REWARD_SOLO[rank - 1] * tr.mult);
-      } else { rank = r.order.indexOf(me) + 1; total = r.ids.length; reward = dnf ? 10 : Math.round((REWARD_ON[Math.min(3, rank - 1)]) * tr.mult); }
-      B.add(reward); var s = B.state(); s.races++; if (!dnf && rank === 1) s.wins++; B.save();
+      var r = st.race; if (!r || r.done) return; r.done = true; finMark.visible = false;
+      var s = C.SPOTS[r.spot], rank, total, reward;
+      if (st.kind === 'solo') { rank = bots.filter(function (b) { return b.fin > 0; }).length + 1; total = 4; }
+      else { if (!dnf && r.order.indexOf(api.id) < 0) r.order.push(api.id); rank = Math.max(1, r.order.indexOf(api.id) + 1); total = r.ids.length; }
+      reward = dnf ? 10 : (st.kind === 'online' && total < 2 ? Math.round(100 * s.L / 250) : rewardFor(rank, s));
+      B.add(reward); var sv = B.state(); sv.races = (sv.races | 0) + 1; if (!dnf && rank === 1 && total > 1) sv.wins = (sv.wins | 0) + 1; B.save();
       if (!dnf) { ring(); Sfx.chime(); }
-      showResult(rank, total, r.time, reward, dnf);
+      showResult(rank, total, r.time, reward, dnf, s);
     }
-    function raceEndCheck() { // online: selesai bila semua peserta finish/dnf/keluar
-      var r = st.race; if (!r || st.kind !== 'online') return;
-      var ids = api.roster().map(function (p) { return p.id; });
-      var left = r.ids.filter(function (id) { return ids.indexOf(id) >= 0 && r.order.indexOf(id) < 0 && !r.dnf[id]; });
-      if (!left.length && r.done && !st.results) { var rk = r.order.indexOf(api.id); showResult(rk + 1, r.ids.length, r.time, 0, false); }
+    function endRace() { // kembali ke dunia terbuka
+      if (!st.race) return;
+      bots.forEach(function (b) { group.remove(b.bike); api.drop(b.g); }); bots = [];
+      st.race = null; pads.forEach(function (m) { m.visible = true; }); finMark.visible = false; st.inPad = -1; st.hold = 0;
     }
 
-    /* ---- gerak ---- */
-    function frozen() { return !st.on || (st.race && st.race.count > 0) || st.results; }
+    /* ---- gerak sepeda ---- */
+    function frozen() { return !st.on || !!(st.race && st.race.count > 0) || st.results; }
     function move(run, dt) {
-      var sp;
-      if (run && !tired && stamina > 0) { stamina = Math.max(0, stamina - dt * 0.9); if (stamina <= 0) { tired = true; Sfx.tired(); } sp = bs.pedal; }
-      else { stamina = Math.min(bs.stam, stamina + dt * 1.5); if (tired && stamina > 3) tired = false; sp = tired ? 5.4 : bs.bike; }
-      if (st.boost > 0) sp *= 1.5;
-      curSpeed = sp; return sp;
+      movedNow = true; var accel = bs.accel;
+      sprinting = !!run && !tired && stamina > 0;
+      var top = sprinting ? bs.sprint : bs.cruise;
+      if (tired) top = 5.4;
+      if (standing) { accel *= 1.7; top *= 0.96; stamina = Math.max(0, stamina - dt * 0.35); }
+      if (sprinting) { stamina = Math.max(0, stamina - dt * 0.9); if (stamina <= 0) { tired = true; Sfx.tired(); } }
+      else if (!standing) stamina = Math.min(bs.stam, stamina + dt * 1.2);
+      if (tired && stamina > 3) tired = false;
+      if (v < top) v = Math.min(top, v + accel * dt); else v = Math.max(top, v - 3 * dt);
+      return v;
     }
-    function progress(p) {
-      var r = st.race, cps = TRACKS[st.track].cps; if (!r) return 0;
-      var i = Math.min(r.cp, cps.length - 1), a = st.path[i], b = st.path[i + 1], seg = Math.hypot(b.x - a.x, b.z - a.z), dn = Math.hypot(b.x - p.x, b.z - p.z);
-      return st.cum[i] + Math.max(0, Math.min(seg, seg - dn));
-    }
-    function leaderTick() {
-      // pemain terdekat di lingkaran start menentukan hitung mundur bersama
-      var ids = Object.keys(st.padSet).filter(function (id) { return st.padSet[id]; }), roster = api.roster().map(function (p) { return p.id; });
-      ids = ids.filter(function (id) { return roster.indexOf(id) >= 0; });
-      if (st.race) return;
-      if (!ids.length) { if (st.cd) { st.cd = null; api.send({ t: 'rgo', left: -1 }); } st.padLeft = -1; return; }
-      ids.sort();
-      if (ids[0] !== api.id) return;
-      if (!st.cd) st.cd = { left: 15, tr: Math.floor(Math.random() * TRACKS.length) };
-      st.cd.left -= 1; api.send({ t: 'rgo', left: st.cd.left, tr: st.cd.tr, n: ids.length }); st.padLeft = st.cd.left; st.padTr = st.cd.tr; st.padN = ids.length;
-      if (st.cd.left <= 0) { var go = { t: 'rs', tr: st.cd.tr, ids: ids }; api.send(go); startRace(go.tr, go.ids); }
-    }
+    function coast(dt) { v = Math.max(0, v - bs.brake * 0.5 * dt); sprinting = false; return v; }
+    function bump() { if (bumpT <= 0 && v > 3) { Sfx.tone(120, 60, 0.15, 'square', 0.1); bumpT = 0.4; } v *= 0.35; }
+    function toggleStand() { standing = !standing; return standing; }
+
+    /* ---- pembaruan per frame ---- */
+    function ang(a) { while (a > Math.PI) a -= 6.2832; while (a < -Math.PI) a += 6.2832; return a; }
     function update(p, dt, t) {
       if (!st.on) return;
+      standK += ((standing ? 1 : 0) - standK) * Math.min(1, dt * 8);
+      if (fpBike) fpBike.userData.inner.position.y = -0.4 * standK;
+      bumpT -= dt;
       if (subTimer > 0) { subTimer -= dt; if (subTimer <= 0) hideSub(); }
-      for (var i = timers.length - 1; i >= 0; i--) { var tm = timers[i]; tm.t -= dt; if (tm.t <= 0) { timers.splice(i, 1); if (tm.tok === st.token) tm.fn(); } }
-      if (marker && marker.visible) marker.userData.ring.position.y = 0.3 + Math.abs(Math.sin(t * 3)) * 0.5;
-      if (padMark && padMark.visible) padMark.userData.ring.position.y = 0.3 + Math.abs(Math.sin(t * 2)) * 0.3;
-      coinObjs.forEach(function (c) { c.m.rotation.y = t * 2.2; if (!c.m.visible && c.back > 0) { c.back -= dt; if (c.back <= 0) c.m.visible = true; } });
-      pads.forEach(function (pd) { pd.m.children.forEach(function (c, j) { c.material.opacity = 0.35 + 0.5 * Math.max(0, Math.sin(t * 6 - j * 1.2)); }); });
-      // sepeda pemain lain
-      api.others().forEach(function (o, id) {
-        var b = bikeFor(id), vis = o.g.visible && o.seen; b.visible = vis; if (!vis) return;
-        b.position.set(o.g.position.x, o.g.position.y, o.g.position.z); b.rotation.y = o.g.rotation.y;
-        var sp = o.anim === 2 ? 14 : 6; b.userData.w1.rotation.x += sp * dt; b.userData.w2.rotation.x += sp * dt;
+      for (var i = timers.length - 1; i >= 0; i--) { var tm = timers[i]; tm.t -= dt; if (tm.t <= 0) { timers.splice(i, 1); if (tm.tok === tok) tm.fn(); } }
+      if (!movedNow && !standing) stamina = Math.min(bs.stam, stamina + dt * 1.2);
+      movedNow = false;
+      pads.forEach(function (m, k) { m.userData.ring.position.y = 0.3 + Math.abs(Math.sin(t * 2 + k)) * 0.3; });
+      if (finMark.visible) finMark.userData.ring.position.y = 0.3 + Math.abs(Math.sin(t * 3)) * 0.5;
+      coinObjs.forEach(function (c) { if (c.m.visible) c.m.rotation.y = t * 2.2; else if (c.back > 0) { c.back -= dt; if (c.back <= 0) c.m.visible = true; } });
+      // pejalan kaki (deterministik menurut waktu, sama di semua perangkat)
+      var now = Date.now() / 1000;
+      npcs.forEach(function (n) {
+        var cyc = (now * n.sp + n.off) % (2 * n.len), s = cyc < n.len ? cyc : 2 * n.len - cyc, f = s / n.len, fw = cyc < n.len ? 1 : -1;
+        var x = n.w[0] + (n.w[2] - n.w[0]) * f, z = n.w[1] + (n.w[3] - n.w[1]) * f;
+        if (Math.abs(x - p.x) > 120 || Math.abs(z - p.z) > 120) { n.g.visible = false; return; }
+        n.g.visible = true; n.g.position.set(x, api.height(x, z), z); n.g.rotation.y = Math.atan2((n.w[2] - n.w[0]) * fw, (n.w[3] - n.w[1]) * fw); api.animate(n.g, 1, dt, t);
       });
-      bkT -= dt; if (st.kind === 'online' && bkT <= 0) { bkT = 4; api.send({ t: 'bk', b: B.code() }); }
-      // bot
+      // pengendara lain: sepeda + pose mengayuh
+      api.others().forEach(function (o, id) {
+        var b = bikeFor(id), vis = o.g.visible && o.seen; b.visible = vis;
+        if (!o.rp) o.rp = { x: o.target.x, y: o.target.y, z: o.target.z, yaw: o.ry, v: 0 };
+        var q = o.rp, k = Math.min(1, dt * 12), ox = q.x, oz = q.z;
+        q.x += (o.target.x - q.x) * k; q.y += (o.target.y - q.y) * k; q.z += (o.target.z - q.z) * k; q.yaw += ang(o.ry - q.yaw) * k;
+        q.v += (Math.hypot(q.x - ox, q.z - oz) / Math.max(dt, 0.001) - q.v) * 0.2;
+        if (!vis) return;
+        B.ride(o.g, b, { x: q.x, y: q.y, z: q.z, yaw: q.yaw, v: q.v, stand: o.anim === 4 }, dt);
+      });
       var r = st.race;
-      bots.forEach(function (b, k) {
-        if (!r || !r.running || b.fin) { if (r && !r.running) { b.g.position.set(b.x, api.height(b.x, b.z), b.z); b.g.rotation.y = 0; b.bike.position.copy(b.g.position); b.bike.rotation.y = 0; } if (b.fin) { b.g.position.y = api.height(b.g.position.x, b.g.position.z); } return; }
-        b.d += b.base * (1 + 0.1 * Math.sin(t * 0.6 + k * 2)) * dt;
-        if (b.d >= st.total) { b.fin = r.time; b.g.visible = false; b.bike.visible = false; api.toast(b.name + ' finish!'); return; }
-        var i2 = 1; while (i2 < st.cum.length - 1 && st.cum[i2] < b.d) i2++;
-        var a = st.path[i2 - 1], c = st.path[i2], f = (b.d - st.cum[i2 - 1]) / Math.max(0.01, st.cum[i2] - st.cum[i2 - 1]);
-        var x = a.x + (c.x - a.x) * f + (k - 1) * 1.6, z = a.z + (c.z - a.z) * f;
-        b.g.position.set(x, api.height(x, z), z); b.g.rotation.y = Math.atan2(c.x - a.x, c.z - a.z); api.animate(b.g, 2, dt, t);
-        b.bike.position.copy(b.g.position); b.bike.rotation.y = b.g.rotation.y; b.bike.userData.w1.rotation.x += 12 * dt; b.bike.userData.w2.rotation.x += 12 * dt;
+      // bot
+      bots.forEach(function (b) {
+        var s = r ? C.SPOTS[r.spot] : null; if (!s) return;
+        var lp = lanePos(s, b.lane);
+        if (!r.running) { B.ride(b.g, b.bike, { x: lp.x, y: api.height(lp.x, lp.z), z: lp.z, yaw: s.yaw, v: 0 }, dt); return; }
+        if (b.fin) { b.v = Math.max(0, b.v - 3 * dt); b.d += b.v * dt; }
+        else { var tgt = b.top * (1 + 0.07 * Math.sin(t * 0.7 + b.noise)); b.v += Math.max(-4 * dt, Math.min(2.9 * dt, tgt - b.v)); b.d += b.v * dt; }
+        var x = lp.x + s.dx * b.d, z = lp.z + s.dz * b.d;
+        B.ride(b.g, b.bike, { x: x, y: api.height(x, z), z: z, yaw: s.yaw, v: b.v, stand: b.d < 12 }, dt);
+        if (b.d >= s.L && !b.fin) { b.fin = r.time; api.toast(b.name + ' finish!'); }
       });
       // hitung mundur
       if (r && r.count > 0) {
         var before = Math.ceil(r.count); r.count -= dt; var after = Math.ceil(Math.max(0, r.count));
         if (after !== before) {
           if (after > 0 && after <= 3) { say(String(after), 1); Sfx.tone(660, 660, 0.16, 'square', 0.1); }
-          else if (after === 0) { say('GOWES!', 1.4); Sfx.tone(1100, 1100, 0.4, 'square', 0.12); r.running = true; var c0 = TRACKS[st.track].cps[0]; setMarker(c0.x, c0.z, 0xfacc15); }
+          else if (after === 0) { say('GOWES!', 1.4); Sfx.tone(1100, 1100, 0.4, 'square', 0.12); r.running = true; finMark.visible = true; }
         }
       }
       if (frozen()) { $('stam').style.opacity = 0; return; }
       var sb = $('stam'); sb.style.opacity = stamina < bs.stam - 0.05 ? 1 : 0; sb.firstChild.style.width = (stamina / bs.stam * 100) + '%'; sb.firstChild.style.background = tired ? '#ef4444' : '#22c55e';
-      if (st.boost > 0) st.boost -= dt;
-      wheelsFp(t);
       if (lastPos) {
-        var moved = Math.hypot(p.x - lastPos.x, p.z - lastPos.z); stepAcc += moved;
-        if (stepAcc > 3.2) { stepAcc = 0; Sfx.tone(180 + Math.random() * 40, 160, 0.05, 'square', 0.03); }
+        stepAcc += Math.hypot(p.x - lastPos.x, p.z - lastPos.z);
+        if (stepAcc > 4.5 && v > 1) { stepAcc = 0; Sfx.tone(240 + Math.random() * 40, 200, 0.04, 'square', 0.025); }
       }
       lastPos = { x: p.x, z: p.z };
       if (tired) { breathT -= dt; if (breathT <= 0) { Sfx.breath(1); breathT = 1.4; } }
-      pads.forEach(function (pd) { if (Math.hypot(pd.x - p.x, pd.z - p.z) < 2.6 && st.boost < 1.2) { st.boost = 2.5; Sfx.tone(500, 1400, 0.4, 'sawtooth', 0.08); } });
-      coinObjs.forEach(function (c) { if (c.m.visible && Math.hypot(c.x - p.x, c.z - p.z) < PICK) { c.m.visible = false; c.back = 40; B.add(10); Sfx.chime(); api.toast('+10 🪙'); } });
-      // lingkaran start (online)
-      if (st.kind === 'online' && !r) {
-        var inside = Math.hypot(p.x - PAD.x, p.z - PAD.z) < PAD.r;
-        if (inside !== st.inPad) { st.inPad = inside; st.padSet[api.id] = inside; api.send({ t: 'pad', i: inside ? 1 : 0 }); }
+      coinObjs.forEach(function (c) { if (c.m.visible && Math.abs(c.x - p.x) < PICK && Math.abs(c.z - p.z) < PICK) { c.m.visible = false; c.back = 45; B.add(c.v); Sfx.chime(); api.toast('+' + c.v + ' 🪙'); } });
+      bkT -= dt; if (st.kind === 'online' && bkT <= 0) { bkT = 4; api.send({ t: 'bk', b: B.code() }); }
+      // lingkaran start
+      if (!r) {
+        var inside = -1;
+        C.SPOTS.forEach(function (s) { if (Math.hypot(p.x - s.sx, p.z - s.sz) < PADR) inside = s.id; });
+        if (inside !== st.inPad) {
+          if (st.inPad >= 0) delete st.padSet[st.inPad][api.id];
+          st.inPad = inside; st.hold = 0; st.padInfo = null; st.cd = null;
+          if (inside >= 0) st.padSet[inside][api.id] = true;
+          if (st.kind === 'online') api.send({ t: 'pad', s: inside });
+        }
+        if (st.kind === 'solo' && inside >= 0) {
+          st.hold += dt; st.padInfo = { spot: inside, left: Math.max(1, Math.ceil(3 - st.hold)) };
+          if (st.hold >= 3) startRace(inside, [api.id], true);
+        }
       }
       // balapan berjalan
       if (r && r.running && !r.done) {
-        var tr = TRACKS[st.track]; r.time += dt;
-        if (r.time >= tr.limit) { if (st.kind === 'online') { r.dnf[api.id] = 1; api.send({ t: 'dnf' }); } finishRace(true); return; }
-        var c = tr.cps[r.cp];
-        if (Math.hypot(p.x - c.x, p.z - c.z) < CPR) {
-          r.cp++; ring();
-          if (r.cp >= tr.cps.length) {
-            if (st.kind === 'online') { r.order.push(api.id); r.fin[api.id] = r.time; api.send({ t: 'fin', ms: Math.round(r.time * 10) }); }
-            finishRace(false); return;
-          }
-          var nx = tr.cps[r.cp]; setMarker(nx.x, nx.z, r.cp === tr.cps.length - 1 ? 0xef4444 : 0xfacc15);
+        var sp = C.SPOTS[r.spot]; r.time += dt;
+        if (r.time >= limitOf(sp)) { if (st.kind === 'online') { r.dnf[api.id] = 1; api.send({ t: 'dnf' }); } finishRace(true); return; }
+        if (prog(sp, p.x, p.z) >= sp.L) {
+          r.fin[api.id] = r.time;
+          if (st.kind === 'online') { r.order.push(api.id); api.send({ t: 'fin', ms: Math.round(r.time * 10) }); }
+          finishRace(false); return;
         }
       }
-      tickT += dt; if (tickT >= 1) { tickT = 0; if (st.kind === 'online') { leaderTick(); raceEndCheck(); } }
-      ambT += dt; if (ambT > 0.3) { ambT = 0; info(p); }
+      tickT += dt; if (tickT >= 1) { tickT = 0; if (st.kind === 'online') leaderTick(); }
+      infoT += dt; if (infoT > 0.25) { infoT = 0; info(p); }
     }
-    function wheelsFp(t) { if (fpBike) fpBike.position.y += 0; }
+    function leaderTick() { // pemain dengan id terkecil di lingkaran memimpin hitung mundur
+      if (st.race || st.inPad < 0) return;
+      var roster = api.roster().map(function (q) { return q.id; }), pd = st.padSet[st.inPad];
+      var ids = Object.keys(pd).filter(function (id) { return pd[id] && (id === api.id || roster.indexOf(id) >= 0); }).sort();
+      if (!ids.length || ids[0] !== api.id) return;
+      if (!st.cd || st.cd.spot !== st.inPad) st.cd = { spot: st.inPad, left: ids.length >= 2 ? 15 : 5 };
+      st.cd.left -= 1; st.padInfo = { spot: st.inPad, left: Math.max(0, st.cd.left), n: ids.length };
+      api.send({ t: 'rgo', s: st.inPad, left: st.cd.left, n: ids.length });
+      if (st.cd.left <= 0) { var spot = st.inPad; api.send({ t: 'rs', s: spot, ids: ids }); startRace(spot, ids, false); }
+    }
+    function nearest(p) {
+      var bd = 1e9, bs2 = null;
+      C.SPOTS.forEach(function (s) { var d = Math.hypot(s.sx - p.x, s.sz - p.z); if (d < bd) { bd = d; bs2 = s; } });
+      var rel = ang(Math.atan2(bs2.sx - p.x, bs2.sz - p.z) - api.yaw()), idx = Math.round(rel / (Math.PI / 4));
+      return { s: bs2, d: bd, arrow: ARR[((idx % 8) + 8) % 8] };
+    }
     function info(p) {
-      var r = st.race, s = B.state(), t = '';
+      var r = st.race, coins = B.state().coins, kmh = Math.round(v * 3.6) + ' km/j', t = '';
       if (r && !r.done) {
-        var tr = TRACKS[st.track];
-        if (st.kind === 'solo') {
-          var mine = progress(p), pos = 1 + bots.filter(function (b) { return (b.fin ? 1e9 : b.d) > mine; }).length;
-          t = tr.name + ' · posisi ' + pos + '/4 · CP ' + r.cp + '/' + tr.cps.length + ' · ' + fmt(tr.limit - r.time);
-        } else t = tr.name + ' · CP ' + r.cp + '/' + tr.cps.length + ' · ' + fmt(tr.limit - r.time) + ' · 🪙 ' + s.coins;
-      } else if (st.kind === 'online') {
-        if (st.padLeft >= 0) t = 'Balapan ' + TRACKS[st.padTr].name + ' dimulai ' + st.padLeft + ' dtk · ' + (st.padN || 1) + ' pemain · tetap di lingkaran · 🪙 ' + s.coins;
-        else t = 'Dunia terbuka · lingkaran hijau (' + Math.round(Math.hypot(p.x - PAD.x, p.z - PAD.z)) + ' m) = balapan · koin kuning +10 · 🪙 ' + s.coins;
+        var s = C.SPOTS[r.spot], mine = prog(s, p.x, p.z), pos = 1;
+        if (st.kind === 'solo') pos += bots.filter(function (b) { return (b.fin ? 1e9 : b.d) > mine; }).length;
+        else { api.others().forEach(function (o, id) { if (r.ids.indexOf(id) >= 0 && o.seen && (r.order.indexOf(id) >= 0 || prog(s, o.target.x, o.target.z) > mine)) pos++; }); }
+        t = s.name + ' · posisi ' + pos + '/' + (st.kind === 'solo' ? 4 : r.ids.length) + ' · ' + Math.max(0, Math.round(s.L - mine)) + ' m lagi · ' + fmt(limitOf(s) - r.time) + ' · ' + kmh;
+      } else if (st.padInfo && st.inPad >= 0) {
+        var sp = C.SPOTS[st.padInfo.spot];
+        t = st.kind === 'solo' ? 'Drag ' + sp.name + ' (' + Math.round(sp.L) + ' m) mulai ' + st.padInfo.left + '... tetap di lingkaran' : 'Drag ' + sp.name + ' mulai ' + st.padInfo.left + ' dtk · ' + (st.padInfo.n || 1) + ' pemain · tetap di lingkaran';
+      } else {
+        var n = nearest(p); t = 'Spot drag terdekat: ' + n.s.name + ' ' + n.arrow + ' ' + Math.round(n.d) + ' m · ' + kmh + ' · 🪙 ' + coins + (standing ? ' · BERDIRI' : '');
       }
       api.setInfo(t);
     }
@@ -268,19 +269,23 @@
       if (!st.on) return;
       var who = (api.others().get(id) || {}).name || 'Teman';
       if (m.t === 'bk') { if (bcode[id] !== m.b) bcode[id] = String(m.b).slice(0, 40); }
-      else if (m.t === 'pad') { st.padSet[id] = !!m.i; }
-      else if (m.t === 'rgo') { if (m.left < 0) { st.padLeft = -1; st.cd = null; } else if (!st.race) { st.padLeft = m.left | 0; st.padTr = m.tr | 0; st.padN = m.n | 0; } }
-      else if (m.t === 'rs') { var ids = Array.isArray(m.ids) ? m.ids : []; if (ids.indexOf(api.id) >= 0 && !st.race) startRace(m.tr | 0, ids); else st.padLeft = -1; }
+      else if (m.t === 'pad') {
+        for (var s = 0; s < 6; s++) delete st.padSet[s][id];
+        var sp = m.s | 0; if (sp >= 0 && sp < 6) st.padSet[sp][id] = true;
+      }
+      else if (m.t === 'rgo') { if (!st.race && st.inPad === (m.s | 0)) st.padInfo = { spot: m.s | 0, left: m.left | 0, n: m.n | 0 }; }
+      else if (m.t === 'rs') { var ids = Array.isArray(m.ids) ? m.ids : []; if (ids.indexOf(api.id) >= 0 && !st.race && (m.s | 0) >= 0 && (m.s | 0) < 6) startRace(m.s | 0, ids, false); }
       else if (m.t === 'fin') { var r = st.race; if (r && r.ids.indexOf(id) >= 0 && r.order.indexOf(id) < 0) { r.order.push(id); r.fin[id] = (m.ms | 0) / 10; api.toast(who + ' finish ke-' + r.order.length + '!'); } }
       else if (m.t === 'dnf') { if (st.race) { st.race.dnf[id] = 1; api.toast(who + ' kehabisan waktu.'); } }
     }
     function finish() {
-      st.on = false; st.token = -1; timers = []; group.visible = false; clearWorld(); if (marker) marker.visible = false;
+      st.on = false; tok = -1; timers = []; group.visible = false; clearWorld(); if (finMark) finMark.visible = false;
       if (fpBike) fpBike.visible = false; Object.keys(bikes).forEach(function (k) { bikes[k].visible = false; });
       Sfx.ambience(null); Sfx.gamelan(null); api.setInfo(''); $('stam').style.opacity = 0; hideSub(); $('endScreen').classList.add('hidden'); try { window.speechSynthesis.cancel(); } catch (e) {}
     }
     return {
-      begin: begin, finish: finish, update: update, camera: camera, receive: receive, frozen: frozen, move: move,
+      begin: begin, finish: finish, update: update, camera: camera, receive: receive, frozen: frozen, move: move, coast: coast, bump: bump,
+      toggleStand: toggleStand, standing: function () { return st.on && standing; }, sprinting: function () { return sprinting; }, eye: function () { return 0.4 * standK; },
       isActive: function () { return st.on; }, shake: function () { return 0; }, isOut: function () { return false; },
       setSound: function (on) { Sfx.setOn(on); }, setTts: function (on) { ttsOn = !!on; if (!on) { try { window.speechSynthesis.cancel(); } catch (e) {} } },
       unlockAudio: function () { Sfx.unlock(); }

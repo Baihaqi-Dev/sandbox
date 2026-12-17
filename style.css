@@ -139,3 +139,6 @@ html,body{background:#05070d}
 .sw{width:30px;height:30px;border-radius:50%;border:2px solid #475569}.sw.on{border-color:#fff}
 .paint{display:flex;gap:6px;flex-wrap:wrap}
 #gMsg{min-height:16px}
+
+#btnStand{position:fixed;right:calc(224px + env(safe-area-inset-right));bottom:44px;width:78px;height:78px;border-radius:50%;border:2px solid #fff8;background:#1d4ed8cc;color:#fff;font:700 13px system-ui;touch-action:none;user-select:none}
+#btnStand.on{background:#16a34a}

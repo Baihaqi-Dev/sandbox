@@ -14,7 +14,7 @@
     box(0.3, 5, 14, 0x8b5a3c, -8, 2.5, 0); box(0.3, 5, 14, 0x8b5a3c, 8, 2.5, 0);
     box(16, 0.3, 14, 0x3f3f46, 0, 5.1, 0);                  // atap
     for (var i = 0; i < 6; i++) box(15.6, 0.04, 0.05, 0x7c4a30, 0, 0.6 + i * 0.8, -5.84); // garis bata
-    var sign = new T.Mesh(new T.PlaneGeometry(5, 1.2), new T.MeshBasicMaterial({ map: tex(512, 120, function (c, w, h) { c.fillStyle = '#111827'; c.fillRect(0, 0, w, h); c.fillStyle = '#facc15'; c.font = 'bold 70px sans-serif'; c.textAlign = 'center'; c.fillText('GARASI ONTHEL', w / 2, 82); }), fog: false }));
+    var sign = new T.Mesh(new T.PlaneGeometry(5, 1.2), new T.MeshBasicMaterial({ map: tex(512, 120, function (c, w, h) { c.fillStyle = '#111827'; c.fillRect(0, 0, w, h); c.fillStyle = '#facc15'; c.font = 'bold 70px sans-serif'; c.textAlign = 'center'; c.fillText('GARASI BMX', w / 2, 82); }), fog: false }));
     sign.position.set(0, 3.9, -5.8); g.add(sign);
     // rak, meja kerja, ban, kotak perkakas
     box(4, 0.1, 0.9, 0x78350f, -4.5, 1.2, -5.4); box(4, 0.1, 0.9, 0x78350f, -4.5, 2.2, -5.4); box(0.1, 2.4, 0.9, 0x78350f, -6.45, 1.2, -5.4); box(0.1, 2.4, 0.9, 0x78350f, -2.55, 1.2, -5.4);
@@ -24,18 +24,18 @@
     [0, 0.28, 0.56].forEach(function (y) { var t = new T.Mesh(new T.TorusGeometry(0.4, 0.14, 8, 16), new T.MeshLambertMaterial({ color: 0x111111 })); t.rotation.x = Math.PI / 2; t.position.set(6.8, 0.16 + y, 3); t.userData.noShadow = true; g.add(t); });
     cyl(0.4, 1.0, 0x1d4ed8, -6.8, 0.5, 3.5); cyl(0.4, 1.0, 0xb91c1c, -6.8, 0.5, 4.5);   // drum oli
     // sepeda gantung di dinding
-    var wallBike = B.build(T, { eq: { rangka: 'r2', roda: 'w1', setang: 'h2', sadel: 's3', rantai: 'c1' }, paint: null }); wallBike.position.set(5.2, 1.8, -5.5); wallBike.rotation.y = Math.PI / 2; wallBike.scale.setScalar(0.9); g.add(wallBike);
+    var wallBike = B.build(T, B.decode('23221202021212|1')); wallBike.position.set(5.2, 1.6, -5.5); wallBike.rotation.y = Math.PI / 2; wallBike.scale.setScalar(0.8); g.add(wallBike);
     // lampu gantung
     box(0.05, 1.2, 0.05, 0x111111, 0, 4.4, 0); var shade = new T.Mesh(new T.ConeGeometry(0.6, 0.4, 14, 1, true), new T.MeshBasicMaterial({ color: 0xfbbf24, side: T.DoubleSide, fog: false })); shade.position.set(0, 3.7, 0); g.add(shade);
     var lamp = new T.PointLight(0xffd9a0, 1.5, 22); lamp.position.set(0, 3.5, 1); g.add(lamp);
     var fill = new T.PointLight(0x88aaff, 0.5, 20); fill.position.set(-4, 2.5, 4); g.add(fill);
     // panggung putar
     cyl(1.6, 0.12, 0x374151, 0, 0.06, 0, 28); cyl(1.45, 0.04, 0x9ca3af, 0, 0.14, 0, 28);
-    var stand = new T.Group(); g.add(stand); var bikeG = null, tabId = 'rangka', msgT = 0;
+    var stand = new T.Group(); g.add(stand); var bikeG = null, tabId = 'fr', msgT = 0;
 
     function rebuild() {
       if (bikeG) stand.remove(bikeG);
-      bikeG = B.build(T, B.cur()); bikeG.position.y = 0.16; bikeG.scale.setScalar(1.35); stand.add(bikeG);
+      bikeG = B.build(T, B.cur()); bikeG.position.y = 0.16; bikeG.scale.setScalar(1.25); stand.add(bikeG);
     }
     /* ---- UI ---- */
     function msg(t, ok) { var m = $('gMsg'); m.textContent = t; m.style.color = ok === false ? '#fca5a5' : '#86efac'; msgT = 3; }
@@ -44,7 +44,7 @@
       var st = B.state(); if (!st) return;
       $('gCoins').textContent = '🪙 ' + st.coins;
       var s = B.stats();
-      $('gStats').innerHTML = bar('Kecepatan', s.bike, 11, '') + bar('Gowes', s.pedal, 15.5, '') + bar('Tenaga', s.stam, 17, '');
+      $('gStats').innerHTML = bar('Kecepatan', s.cruise, 11, '') + bar('Sprint', s.sprint, 15.5, '') + bar('Akselerasi', s.accel, 8, '') + bar('Tenaga', s.stam, 18, '') + bar('Pengereman', s.brake, 17, '');
       $('gSlots').innerHTML = '';
       for (var i = 0; i < 3; i++) (function (i) {
         var b = document.createElement('button'), open = !!st.slots[i];
@@ -66,7 +66,7 @@
       }
       B.PARTS[tabId].forEach(function (p) {
         var own = !!st.owned[p.id], on = B.cur().eq[tabId] === p.id, d = document.createElement('div'); d.className = 'item' + (on ? ' on' : '');
-        d.innerHTML = '<div><b>' + p.name + '</b><small>+' + p.spd.toFixed(1) + ' kecepatan · +' + p.sta.toFixed(1) + ' tenaga</small></div>';
+        d.innerHTML = '<div><b>' + p.name + '</b><small>' + [['spd','Kec'],['acc','Akel'],['sta','Tenaga'],['ctl','Kendali']].filter(function (k) { return p[k[0]] > 0; }).map(function (k) { return k[1] + ' +' + p[k[0]].toFixed(1); }).join(' · ') + '</small></div>';
         var b = document.createElement('button'); b.className = 'btn small' + (own ? ' alt' : '');
         b.textContent = on ? 'Terpasang' : own ? 'Pasang' : '🪙 ' + p.price; b.disabled = on;
         b.onclick = function () {

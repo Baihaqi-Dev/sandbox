@@ -619,7 +619,7 @@
     world.build().forEach(([geometry, mat]) => scene.add(new T.Mesh(geometry, mat)));
 
     // Dataran luas di bawah tepi dunia agar tidak ada celah sebelum gunung
-    const plain = new T.Mesh(new T.CircleGeometry(430, 48), new T.MeshLambertMaterial({ color: 0x5f8f45 }));
+    const plain = new T.Mesh(new T.CircleGeometry(900, 48), new T.MeshLambertMaterial({ color: 0x5f8f45 }));
     plain.rotation.x = -Math.PI / 2;
     plain.position.y = -6;
     plain.userData.noShadow = true;
@@ -630,8 +630,8 @@
     for (let i = 0; i < 22; i++) {
       const angle = (i / 22) * Math.PI * 2;
       const tall = 22 + ((i * 37) % 23);
-      const cone = new T.Mesh(new T.ConeGeometry(68, tall * 2, 9), peak);
-      cone.position.set(Math.sin(angle) * 340, tall - 6, Math.cos(angle) * 340);
+      const cone = new T.Mesh(new T.ConeGeometry(110, tall * 3, 9), peak);
+      cone.position.set(Math.sin(angle) * 600, tall * 1.5 - 6, Math.cos(angle) * 600);
       cone.userData.noShadow = true;
       scene.add(cone);
     }
