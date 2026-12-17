@@ -160,7 +160,7 @@
   view.addEventListener('pointerdown', function (e) { if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; view.setPointerCapture(lookId); } });
   view.addEventListener('pointermove', function (e) {
     if (e.pointerId !== lookId || !playing) return;
-    camYaw -= (e.clientX - lx) * 0.006;
+    if (rdNow) yawOff = Math.max(-2.6, Math.min(2.6, yawOff - (e.clientX - lx) * 0.006)); else camYaw -= (e.clientX - lx) * 0.006;
     camPitch = Math.min(1.2, Math.max(-1.2, camPitch + (e.clientY - ly) * 0.004));
     lx = e.clientX; ly = e.clientY;
   });
@@ -168,6 +168,7 @@
     view.addEventListener(n, function (e) { if (e.pointerId === lookId) lookId = null; });
   });
   var camAtt = [], liftY = null, dangerV = 0, EYE = 2.2;
+  var tpv = false, heading = 0, yawOff = 0, rdNow = false, ctl = { l: 0, r: 0, gas: 0, rev: 0, brake: 0 };
   var runHeld = false;
   function setRun(v) { runHeld = v; $('btnRun').classList.toggle('on', v); }
   $('btnRun').addEventListener('pointerdown', function (e) { e.preventDefault(); $('btnRun').setPointerCapture(e.pointerId); setRun(true); });
@@ -190,10 +191,29 @@
     autoFs();
   }
   ['click', 'touchend', 'keydown'].forEach(function (n) { document.addEventListener(n, firstFs, true); });
-  var standBtn = $('btnStand');
-  standBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); if (playing && mode === 'match') { var on = story.toggleStand(); standBtn.classList.toggle('on', on); } });
-  addEventListener('keydown', function (e) { if (e.code === 'KeyC' && playing && mode === 'match') standBtn.classList.toggle('on', story.toggleStand()); });
-  function jump() { if (playing && grounded && !frozen()) { vy = 9.5; grounded = false; } }
+  function holdBtn(id, key) {
+    var b = $(id);
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.setPointerCapture(e.pointerId); ctl[key] = 1; b.classList.add('on'); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { b.addEventListener(n, function () { ctl[key] = 0; b.classList.remove('on'); }); });
+  }
+  holdBtn('rLeft', 'l'); holdBtn('rRight', 'r'); holdBtn('rGas', 'gas'); holdBtn('rRev', 'rev'); holdBtn('rBrake', 'brake');
+  var standT = 0;
+  function doHop() { if (playing && grounded && story.hop()) { vy = 7.5; grounded = false; } }
+  $('rStand').addEventListener('pointerdown', function (e) { e.preventDefault(); standT = performance.now(); });
+  $('rStand').addEventListener('pointerup', function () { if (!playing || mode !== 'match') return; if (performance.now() - standT > 350) doHop(); else $('rStand').classList.toggle('on', story.toggleStand()); });
+  function toggleRide() { if (playing && mode === 'match' && me) { var was = story.riding(); story.toggleRide(me.position, me.rotation.y); if (was) yawOff = 0; } }
+  $('rExit').addEventListener('pointerdown', function (e) { e.preventDefault(); toggleRide(); });
+  $('btnMount').addEventListener('pointerdown', function (e) { e.preventDefault(); toggleRide(); });
+  function camToggle() { tpv = !tpv; camPitch = tpv ? 0.3 : 0.05; $('btnCam').textContent = tpv ? 'Kamera: TP' : 'Kamera: FP'; }
+  $('btnCam').addEventListener('click', camToggle);
+  addEventListener('keydown', function (e) {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.code === 'KeyV') camToggle();
+    else if (playing && mode === 'match') {
+      if (e.code === 'KeyF') toggleRide(); else if (e.code === 'KeyC') $('rStand').classList.toggle('on', story.toggleStand()); else if (e.code === 'KeyX') doHop();
+    }
+  });
+  function jump() { if (playing && grounded && !frozen() && !(mode === 'match' && story.riding())) { vy = 9.5; grounded = false; } }
   $('jump').addEventListener('pointerdown', function (e) { e.preventDefault(); jump(); });
   addEventListener('keydown', function (e) {
     if (e.target.tagName === 'INPUT') return;
@@ -249,6 +269,7 @@
     playing = false; roster = [];
     others.forEach(function (o) { drop(o.g); }); others.clear();
     if (me) drop(me); me = null; resetJoy(); keys = {}; setInfo('');
+    ctl.l = ctl.r = ctl.gas = ctl.rev = ctl.brake = 0; rdNow = false; document.body.classList.remove('riding'); camera.up.set(0, 1, 0); $('btnMount').style.display = 'none'; mountShown = false;
   }
   var garage, menuBg = true;
   function bgGarage(on) { menuBg = on; garage.show(on); if (on) { scene.background.set(0x2a2622); scene.fog.near = 30; scene.fog.far = 80; } }
@@ -387,7 +408,7 @@
     setVisible: function (id, v) { var o = others.get(id); if (o) o.g.visible = v && !!o.seen; },
     teleport: function (x, z) { if (me) { me.position.set(x, height(x, z), z); vy = 0; } },
     hudHide: function (b) { $('hud').style.visibility = b ? 'hidden' : ''; },
-    setInfo: setInfo, setLift: function (y) { liftY = y; }, face: function (y) { camYaw = y; camPitch = 0; }, attachCam: function (o) { scene.add(o); camAtt.push(o); }, danger: function (v) { dangerV = v; if (!v) { $('danger').style.opacity = 0; $('view').style.transform = ''; } },
+    setInfo: setInfo, setLift: function (y) { liftY = y; }, face: function (y) { camYaw = y; heading = y; yawOff = 0; camPitch = tpv ? 0.3 : 0.05; }, color: function () { return myColor; }, attachCam: function (o) { scene.add(o); camAtt.push(o); }, danger: function (v) { dangerV = v; if (!v) { $('danger').style.opacity = 0; $('view').style.transform = ''; } },
     report: function (win) { Account.report(win); },
     _: 0
   };
@@ -552,14 +573,14 @@
   /* ---- Loop ---- */
   var clock = new T.Clock(), want = new T.Vector3();
   function turn(from, to, k) { return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k; }
-  var lastMerge = 0, lastDir = 0, eyeAdd = 0;
+  var lastMerge = 0, lastDir = 0, eyeAdd = 0, fovCur = 60, rollCur = 0, mountShown = false;
   function update(dt, t) {
     var now0 = performance.now();
     var ix = input.x + (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     var iy = input.y + (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
     var mag = Math.min(1, Math.hypot(ix, iy)), p = me.position;
     anim = 0;
-    function stepMove(dir, speed) {
+    function stepMove(dir, speed, noTurn) {
       var nx = p.x + Math.sin(dir) * speed * dt, nz = p.z + Math.cos(dir) * speed * dt;
       for (var n = 0; n < trees.length; n++) { // tabrakan batang pohon
         var tr = trees[n], dx = nx - tr.x, dz = nz - tr.z, min = 0.4 * tr.s + 0.4, d = Math.hypot(dx, dz);
@@ -571,29 +592,36 @@
       if (stuck || !hit(nx, p.y, p.z, 0.4)) p.x = nx;
       if (stuck || !hit(p.x, p.y, nz, 0.4)) p.z = nz;
       if (mode === 'match' && Math.hypot(p.x - bx, p.z - bz) < speed * dt * 0.35) story.bump(); // menabrak benda
-      me.rotation.y = turn(me.rotation.y, dir, Math.min(1, dt * 14));
+      if (!noTurn) me.rotation.y = turn(me.rotation.y, dir, Math.min(1, dt * 14));
     }
-    if (mag > 0.12 && !frozen()) {
-      var wantRun = runHeld || !!keys.ShiftLeft, speed = mode === 'match' ? story.move(wantRun, dt) : (wantRun ? 8 : 4.5);
+    var rd = mode === 'match' && story.riding();
+    if (rd !== rdNow) { rdNow = rd; yawOff = 0; document.body.classList.toggle('riding', rd); if (rd) heading = me.rotation.y; }
+    if (rd) {
+      if (!frozen()) {
+        var steerIn = (ctl.r || keys.KeyD || keys.ArrowRight ? 1 : 0) - (ctl.l || keys.KeyA || keys.ArrowLeft ? 1 : 0);
+        var rs = story.rideStep(dt, { steer: steerIn, gas: !!(ctl.gas || keys.KeyW || keys.ArrowUp), rev: !!(ctl.rev || keys.KeyS || keys.ArrowDown), brake: !!(ctl.brake || keys.Space) });
+        heading += rs.dyaw;
+        if (Math.abs(rs.speed) > 0.05) stepMove(heading + (rs.speed < 0 ? Math.PI : 0), Math.abs(rs.speed), true);
+      }
+      me.rotation.y = heading;
+    } else if (mag > 0.12 && !frozen()) {
+      var wantRun = runHeld || !!keys.ShiftLeft, speed = wantRun ? 8 : 4.6;
       var dir = camYaw + Math.atan2(-ix, -iy); // atas = menjauhi kamera
       lastDir = dir; stepMove(dir, speed);
-      anim = mode === 'match' && story.sprinting() ? 2 : 1;
-    } else if (mode === 'match' && !frozen()) { // meluncur setelah joystick dilepas
-      var cs = story.coast(dt);
-      if (cs > 0.3) { stepMove(lastDir, cs); anim = 1; }
+      anim = wantRun ? 2 : 1;
     }
     if (dangerV > 0) { // kedut-kedut: layar berdenyut mengikuti detak jantung
       var pu = Math.abs(Math.sin(t * (4 + dangerV * 6))); $('danger').style.opacity = Math.min(1, dangerV * (0.4 + 0.8 * pu));
       $('view').style.transform = 'scale(' + (1 + 0.025 * dangerV * pu).toFixed(4) + ')';
     }
     var floor = liftY !== null ? liftY : height(p.x, p.z);
-    vy -= 24 * dt; p.y += vy * dt;
-    if (p.y <= floor || (grounded && vy <= 0 && p.y - floor < 0.4)) { p.y = floor; vy = 0; grounded = true; }
+    var wasG = grounded, imp = vy; vy -= 24 * dt; p.y += vy * dt;
+    if (p.y <= floor || (grounded && vy <= 0 && p.y - floor < 0.4)) { p.y = floor; if (!wasG && mode === 'match') story.land(imp - 24 * dt); vy = 0; grounded = true; }
     else grounded = false;
     if (!grounded) anim = 3;
-    if (mode === 'match' && grounded && story.standing() && anim !== 3) anim = 4;
-    animate(me, anim, dt, t);
-    if (mode === 'match') story.update(p, dt, t);
+    if (rd) anim = !grounded ? 12 : story.standing() ? 11 : 10;
+    if (!rd) animate(me, anim, dt, t);
+    if (mode === 'match') { story.update(p, dt, t); story.poseMe(p, me.rotation.y, dt, t, tpv, grounded); var near = story.nearBike(p); if (near !== mountShown) { mountShown = near; $('btnMount').style.display = near ? 'block' : 'none'; } }
 
     if (now0 - lastMerge > 3000) { lastMerge = now0; if (Object.keys(ghosts).length || others.size) syncPlayers(merged()); }
     if (mode !== 'match') others.forEach(function (o) {
@@ -617,14 +645,27 @@
     else if (night) { hemi.intensity += (hemiBase - hemi.intensity) * 0.2; torch.intensity += (0.35 - torch.intensity) * 0.2; beamLight.intensity += (2.6 - beamLight.intensity) * 0.2; }
     if (mode === 'match') Voice.update();
     var cin = mode === 'match' && story.camera(camera);
-    me.visible = cin && !hiddenMe;
+    me.visible = !!((cin || (tpv && !rd)) && !hiddenMe);
     if (cin) { beamLight.position.copy(camera.position); var fw = camera.getWorldDirection(fwdV); beamLight.target.position.set(camera.position.x + fw.x * 20, camera.position.y + fw.y * 20, camera.position.z + fw.z * 20); return; }
-    // first person: kamera di kepala, senter menyorot ke arah pandang
-    var cp = Math.cos(camPitch), bob = anim && anim !== 3 ? Math.sin(t * (anim === 2 ? 14 : anim === 4 ? 10 : 7)) * (anim === 2 ? 0.05 : 0.03) : 0;
+    // kamera: orang pertama (kepala) atau orang ketiga (di belakang pengendara)
+    if (rd) { if (lookId === null) yawOff *= Math.max(0, 1 - dt * 3); camYaw = heading + yawOff; }
+    var fxl = mode === 'match' ? story.fx() : 0, cp = Math.cos(camPitch);
+    var bob = rd ? Math.sin(t * (14 + 16 * fxl)) * (0.008 + 0.025 * fxl) : (anim && anim !== 3 ? Math.sin(t * (anim === 2 ? 14 : 7)) * (anim === 2 ? 0.05 : 0.03) : 0);
     eyeAdd += ((mode === 'match' ? story.eye() : 0) - eyeAdd) * Math.min(1, dt * 9);
-    camera.position.set(p.x, p.y + EYE + eyeAdd + bob, p.z);
+    var tf = 62 + 22 * fxl; fovCur += (tf - fovCur) * Math.min(1, dt * 4);
+    if (Math.abs(camera.fov - fovCur) > 0.05) { camera.fov = fovCur; camera.updateProjectionMatrix(); }
+    var rt = rd ? story.steer() * 0.07 * Math.min(1, Math.abs(story.speed()) / 8) : 0; rollCur += (rt - rollCur) * Math.min(1, dt * 6);
+    camera.up.set(Math.sin(rollCur) * Math.cos(camYaw), Math.cos(rollCur), -Math.sin(rollCur) * Math.sin(camYaw));
     var fx = Math.sin(camYaw) * cp, fz = Math.cos(camYaw) * cp, fy = -Math.sin(camPitch);
-    camera.lookAt(p.x + fx * 10, p.y + EYE + eyeAdd + bob + fy * 10, p.z + fz * 10);
+    if (!tpv) {
+      camera.position.set(p.x, p.y + EYE + eyeAdd + bob, p.z);
+      camera.lookAt(p.x + fx * 10, p.y + EYE + eyeAdd + bob + fy * 10, p.z + fz * 10);
+    } else {
+      var dist = rd ? 5.6 : 4.4, hx = p.x, hy = p.y + 2.1 + eyeAdd * 0.5, hz = p.z;
+      var cx2 = hx - fx * dist, cy2 = hy - fy * dist, cz2 = hz - fz * dist, gy = height(cx2, cz2) + 0.7;
+      if (cy2 < gy) cy2 = gy;
+      camera.position.set(cx2, cy2 + bob, cz2); camera.lookAt(hx, hy, hz);
+    }
     camAtt.forEach(function (o) { o.position.copy(camera.position); o.quaternion.copy(camera.quaternion); });
     beamLight.position.set(p.x + Math.cos(camYaw) * -0.25, p.y + EYE + eyeAdd - 0.25, p.z - Math.sin(camYaw) * -0.25);
     beamLight.target.position.set(p.x + fx * 20, p.y + EYE + fy * 20, p.z + fz * 20);

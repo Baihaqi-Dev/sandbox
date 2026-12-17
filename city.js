@@ -63,6 +63,40 @@
         var o = this.n; this.I.push(o, o + 1, o + 2, o, o + 2, o + 3); this.n += 4;
       }
     };
+    function rgb(col) { return [((col >> 16) & 255) / 255, ((col >> 8) & 255) / 255, (col & 255) / 255]; }
+    Batch.prototype._v = function (x, y, z, nx, ny, nz, c) { this.P.push(x, y, z); this.N.push(nx, ny, nz); this.C.push(c[0], c[1], c[2]); return this.n++; };
+    Batch.prototype._tri = function (i, j, k) { // urutan titik disesuaikan agar menghadap keluar
+      var P = this.P, N = this.N, ax = P[3 * i], ay = P[3 * i + 1], az = P[3 * i + 2];
+      var bx = P[3 * j] - ax, by = P[3 * j + 1] - ay, bz = P[3 * j + 2] - az, cx = P[3 * k] - ax, cy = P[3 * k + 1] - ay, cz = P[3 * k + 2] - az;
+      var d = (by * cz - bz * cy) * N[3 * i] + (bz * cx - bx * cz) * N[3 * i + 1] + (bx * cy - by * cx) * N[3 * i + 2];
+      if (d >= 0) this.I.push(i, j, k); else this.I.push(i, k, j);
+    };
+    function axisMap(axis) { return axis === 'x' ? function (x, y, z) { return [y, -x, z]; } : axis === 'z' ? function (x, y, z) { return [x, -z, y]; } : function (x, y, z) { return [x, y, z]; }; }
+    // silinder / kerucut (rt = jari-jari atas, rb = bawah)
+    Batch.prototype.cyl = function (cx, cy, cz, rt, rb, h, col, seg, axis) {
+      seg = seg || 8; var m = axisMap(axis), c = rgb(col), sl = (rb - rt) / h, nl = Math.sqrt(1 + sl * sl), self = this, ring = [];
+      for (var i = 0; i <= seg; i++) {
+        var a = i / seg * 6.2832, cs = Math.cos(a), sn = Math.sin(a), nn = m(cs / nl, sl / nl, sn / nl), pb = m(rb * cs, -h / 2, rb * sn), pt = m(rt * cs, h / 2, rt * sn);
+        ring.push([self._v(cx + pb[0], cy + pb[1], cz + pb[2], nn[0], nn[1], nn[2], c), self._v(cx + pt[0], cy + pt[1], cz + pt[2], nn[0], nn[1], nn[2], c)]);
+      }
+      for (var j = 0; j < seg; j++) { this._tri(ring[j][0], ring[j + 1][0], ring[j][1]); this._tri(ring[j + 1][0], ring[j + 1][1], ring[j][1]); }
+      [[-1, rb], [1, rt]].forEach(function (e) {
+        if (e[1] <= 0.001) return;
+        var nn = m(0, e[0], 0), cp = m(0, e[0] * h / 2, 0), ctr = self._v(cx + cp[0], cy + cp[1], cz + cp[2], nn[0], nn[1], nn[2], c), pr = [];
+        for (var q = 0; q <= seg; q++) { var a2 = q / seg * 6.2832, p = m(e[1] * Math.cos(a2), e[0] * h / 2, e[1] * Math.sin(a2)); pr.push(self._v(cx + p[0], cy + p[1], cz + p[2], nn[0], nn[1], nn[2], c)); }
+        for (var r = 0; r < seg; r++) self._tri(ctr, pr[r], pr[r + 1]);
+      });
+    };
+    // elipsoid (bola)
+    Batch.prototype.sph = function (cx, cy, cz, rx, ry, rz, col, sw, sh) {
+      sw = sw || 8; sh = sh || 5; var c = rgb(col), rows = [];
+      for (var i = 0; i <= sh; i++) {
+        var v = i / sh * Math.PI, row = [];
+        for (var j = 0; j <= sw; j++) { var u = j / sw * 6.2832, nx = Math.sin(v) * Math.cos(u), ny = Math.cos(v), nz = Math.sin(v) * Math.sin(u); row.push(this._v(cx + nx * rx, cy + ny * ry, cz + nz * rz, nx, ny, nz, c)); }
+        rows.push(row);
+      }
+      for (var a = 0; a < sh; a++) for (var b = 0; b < sw; b++) { this._tri(rows[a][b], rows[a + 1][b], rows[a][b + 1]); this._tri(rows[a][b + 1], rows[a + 1][b], rows[a + 1][b + 1]); }
+    };
     Batch.prototype.flush = function () {
       if (!this.n) return;
       var geom = new T.BufferGeometry();
@@ -130,7 +164,9 @@
         if (i === 1 && rnd() < 0.6) { bt.box(x, y0, zf + f * 0.5, w * 0.92, 0.15, 1.0, 0xd1d5db); bt.box(x, y0 + 0.5, zf + f * 0.98, w * 0.92, 0.8, 0.06, 0x374151); }
       }
       bt.box(x, H + 0.15, z, w + 0.2, 0.3, d + 0.2, pick(ROOF));
-      if (rnd() < 0.4) bt.box(x + w * 0.2, H + 0.95, z - f * d * 0.2, 1.1, 1.3, 1.1, 0x3b82f6);
+      if (rnd() < 0.5) { bt.cyl(x + w * 0.2, H + 0.95, z - f * d * 0.2, 0.55, 0.55, 1.3, 0x3b82f6, 10); bt.cyl(x + w * 0.2, H + 1.8, z - f * d * 0.2, 0.0, 0.58, 0.4, 0x1d4ed8, 10); }
+      if (rnd() < 0.35) bt.sph(x - w * 0.25, H + 0.9, z + f * d * 0.15, 0.4, 0.14, 0.4, 0xe5e7eb, 8, 4);
+      [-1, 1].forEach(function (sx) { bt.cyl(x + sx * (w / 2 - 0.2), 1.4, zf + f * 0.3, 0.14, 0.16, 2.8, 0xf3f4f6, 8); });
       solid(x, z, w, d, H + 1);
     }
     function rumah(bt, x, z, w, d, f) {
@@ -149,15 +185,19 @@
       list.forEach(function (c) {
         var x = c[0], z = c[1], ry = c[2] || 0, col = pick([0xdc2626, 0x2563eb, 0xf3f4f6, 0x111827, 0x6b7280, 0xf59e0b, 0x15803d]);
         var cs = Math.cos(ry), sn = Math.sin(ry);
-        bt.box(x, 0.65, z, 1.9, 0.8, 4.2, col, ry); bt.box(x - sn * 0.2, 1.3, z - cs * 0.2, 1.7, 0.7, 2.2, 0x9fc3d6, ry);
-        [[-0.95, 1.4], [0.95, 1.4], [-0.95, -1.4], [0.95, -1.4]].forEach(function (p) { bt.box(x + p[0] * cs + p[1] * sn, 0.35, z - p[0] * sn + p[1] * cs, 0.3, 0.7, 0.7, 0x111111, ry); });
+        function at(lx, lz) { return [x + lx * cs + lz * sn, z - lx * sn + lz * cs]; }
+        bt.box(x, 0.7, z, 1.9, 0.55, 4.2, col, ry);
+        var q = at(0, 1.5); bt.box(q[0], 0.95, q[1], 1.84, 0.12, 1.1, col, ry, 0.12);
+        q = at(0, -0.2); bt.sph(q[0], 1.22, q[1], 0.88, 0.5, 1.35, 0x9fc3d6, 9, 5);
+        [[-0.95, 1.4], [0.95, 1.4], [-0.95, -1.4], [0.95, -1.4]].forEach(function (p) { var w = at(p[0], p[1]); bt.cyl(w[0], 0.38, w[1], 0.38, 0.38, 0.28, 0x111111, 10, 'x'); bt.cyl(w[0], 0.38, w[1], 0.2, 0.2, 0.3, 0xcbd5e1, 8, 'x'); });
+        [-0.65, 0.65].forEach(function (lx) { var h = at(lx, 2.1); bt.sph(h[0], 0.8, h[1], 0.18, 0.12, 0.1, 0xfff7c2, 6, 4); var t = at(lx, -2.1); bt.sph(t[0], 0.8, t[1], 0.16, 0.1, 0.08, 0xdc2626, 6, 4); });
         solid(x, z, Math.abs(cs) * 1.9 + Math.abs(sn) * 4.2, Math.abs(cs) * 4.2 + Math.abs(sn) * 1.9, 1.7);
       });
     }
     [1, -1].forEach(function (sd, bi) {
       var bt = B[bi];
       STREETS.slice(0, 5).forEach(function (z0) {
-        var z1 = z0 + 48;
+        var bt = new Batch(), z1 = z0 + 48; // satu mesh per blok agar bisa dipotong kamera
         bt.box(sd * 82.75, 0.04, (z0 + z1) / 2, 76, 0.2, 41, CONC); // alas beton blok
         var x = 46, col = 0;
         while (x + 6.5 <= 120.6) {
@@ -169,6 +209,7 @@
           rumah(bt, cx, z0 + 29.35, 6.4, 7.3, -1);
           x += 6.5; col++;
         }
+        bt.flush();
       });
       // jalur tepi dekat jalan lingkar: ruko menghadap avenue
       [-1, 1].forEach(function (zs) {
@@ -186,9 +227,9 @@
       for (var r = 0; r < 5; r++) for (var c = 0; c < 6; c++) {
         var x = 143 + c * 9, z = -90 + r * 14, col = pick([0xdc2626, 0xf59e0b, 0x2563eb, 0x16a34a, 0xf3f4f6, 0x7c3aed]);
         bt.box(x, 0.5, z, 3.4, 1.0, 1.4, 0x92400e); solid(x, z, 3.4, 1.4, 1.0);
-        [[-1.6, -0.9], [1.6, -0.9], [-1.6, 0.9], [1.6, 0.9]].forEach(function (p) { bt.box(x + p[0], 1.3, z + p[1], 0.1, 2.6, 0.1, 0x57534e); });
+        [[-1.6, -0.9], [1.6, -0.9], [-1.6, 0.9], [1.6, 0.9]].forEach(function (p) { bt.cyl(x + p[0], 1.3, z + p[1], 0.05, 0.06, 2.6, 0x57534e, 6); });
         bt.box(x, 2.7, z, 4, 0.12, 2.6, col, 0, 0.12);
-        for (var k = 0; k < 4; k++) bt.box(x - 1.2 + k * 0.8, 1.12, z, 0.5, 0.25, 0.7, pick([0xef4444, 0xfacc15, 0x65a30d, 0xf97316]));
+        for (var k = 0; k < 4; k++) bt.sph(x - 1.2 + k * 0.8, 1.2, z, 0.3, 0.2, 0.35, pick([0xef4444, 0xfacc15, 0x65a30d, 0xf97316]), 7, 4);
       }
     })();
     (function parkir() {
@@ -206,15 +247,15 @@
       var bt = O[1], x = -168, z = 40;
       bt.box(x, 0.04, z, 40, 0.2, 40, 0xcbd5e1);
       bt.box(x, 2.5, z, 18, 5, 18, 0xf3f4f6); solid(x, z, 18, 18, 8);
-      [8, 6, 4, 2].forEach(function (s, i) { bt.box(x, 5.5 + i, z, s * 1.5, 1, s * 1.5, i === 3 ? 0xfacc15 : 0x15803d); });
-      bt.box(x, 10.6, z, 0.3, 1.8, 0.3, 0xfacc15);
-      bt.box(x + 13, 11, z - 13, 2.6, 22, 2.6, 0xf3f4f6); bt.box(x + 13, 22.6, z - 13, 3.2, 1.2, 3.2, 0x15803d); bt.box(x + 13, 24, z - 13, 1.4, 1.6, 1.4, 0xfacc15); solid(x + 13, z - 13, 2.6, 2.6, 25);
-      for (var i = -3; i <= 3; i++) bt.box(x + i * 2.3, 1.6, z + 9.05, 1.2, 2.4, 0.1, 0x1d4ed8);
+      bt.cyl(x, 5.4, z, 6.2, 6.4, 0.8, 0xe5e7eb, 16); bt.sph(x, 5.8, z, 6, 5, 6, 0x15803d, 16, 8); bt.cyl(x, 11.8, z, 0, 0.35, 1.8, 0xfacc15, 8);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) { bt.sph(x + c[0] * 7.6, 5.2, z + c[1] * 7.6, 1.6, 1.4, 1.6, 0x15803d, 10, 6); });
+      bt.cyl(x + 13, 11, z - 13, 1.1, 1.3, 22, 0xf3f4f6, 12); bt.cyl(x + 13, 22.4, z - 13, 1.7, 1.4, 0.7, 0x15803d, 12); bt.cyl(x + 13, 24.2, z - 13, 0, 1.4, 2.8, 0x15803d, 12); bt.sph(x + 13, 26, z - 13, 0.35, 0.35, 0.35, 0xfacc15, 6, 4); solid(x + 13, z - 13, 2.6, 2.6, 25);
+      for (var i = -3; i <= 3; i++) { bt.box(x + i * 2.3, 1.6, z + 9.05, 1.2, 2.4, 0.1, 0x1d4ed8); bt.sph(x + i * 2.3, 2.8, z + 9.05, 0.6, 0.5, 0.1, 0x1d4ed8, 8, 4); }
     })();
     (function spbu() {
       var bt = O[1], x = -165, z = 105;
       bt.box(x, 0.04, z, 44, 0.2, 40, 0x4b5563);
-      [[-6, -4], [6, -4], [-6, 4], [6, 4]].forEach(function (p) { bt.box(x + p[0], 2.6, z + p[1], 0.5, 5.2, 0.5, 0xf3f4f6); solid(x + p[0], z + p[1], 0.6, 0.6, 5); });
+      [[-6, -4], [6, -4], [-6, 4], [6, 4]].forEach(function (p) { bt.cyl(x + p[0], 2.6, z + p[1], 0.26, 0.3, 5.2, 0xf3f4f6, 10); solid(x + p[0], z + p[1], 0.6, 0.6, 5); });
       bt.box(x, 5.4, z, 16, 0.5, 11, 0xdc2626); bt.box(x, 5.0, z, 16.2, 0.2, 11.2, 0xf3f4f6);
       [-4, 4].forEach(function (p) { bt.box(x + p, 0.9, z, 1.2, 1.8, 0.8, 0xf59e0b); solid(x + p, z, 1.2, 0.8, 1.8); });
       bt.box(x - 12, 2, z - 15, 14, 4, 6, 0xe5e7eb); solid(x - 12, z - 15, 14, 6, 4); bt.box(x - 12, 4.2, z - 15, 14.4, 0.4, 6.4, 0x1d4ed8);
@@ -222,8 +263,8 @@
 
     /* ---- lampu jalan & pohon pinggir jalan ---- */
     var L = new Batch();
-    function lamp(x, z) { L.box(x, 2.2, z, 0.18, 4.4, 0.18, 0x2f353d); L.box(x, 4.4, z, 0.9, 0.14, 0.36, 0xfff2bf); solid(x, z, 0.3, 0.3, 4.4); }
-    function tree(x, z) { L.box(x, 1.0, z, 0.35, 2, 0.35, 0x6b4423); L.box(x, 3.0, z, 2.4, 1.8, 2.4, 0x2f7d32); L.box(x, 4.3, z, 1.5, 1.3, 1.5, 0x3f9a3d); solid(x, z, 0.4, 0.4, 2); }
+    function lamp(x, z) { L.cyl(x, 2.2, z, 0.07, 0.12, 4.4, 0x2f353d, 8); L.cyl(x, 0.12, z, 0.22, 0.26, 0.24, 0x2f353d, 8); var dir = x > 0 ? -1 : 1; L.cyl(x + dir * 0.45, 4.35, z, 0.05, 0.05, 0.9, 0x2f353d, 6, 'x'); L.sph(x + dir * 0.95, 4.28, z, 0.38, 0.14, 0.2, 0xfff2bf, 8, 4); solid(x, z, 0.3, 0.3, 4.4); }
+    function tree(x, z) { L.cyl(x, 1.0, z, 0.12, 0.2, 2, 0x6b4423, 7); L.sph(x, 3.2, z, 1.35, 1.1, 1.35, 0x2f7d32, 9, 6); L.sph(x + 0.55, 3.9, z - 0.3, 0.95, 0.8, 0.95, 0x3f9a3d, 8, 5); L.sph(x - 0.5, 3.6, z + 0.45, 0.9, 0.75, 0.9, 0x38893a, 8, 5); solid(x, z, 0.4, 0.4, 2); }
     for (var q = -190; q <= 190; q += 24) {
       if (q > 126 || q < -126) { lamp(-5.7, q); lamp(5.7, q); }
       [-1, 1].forEach(function (s) { lamp(q, s * 145); lamp(s * 120, q); });
@@ -238,7 +279,7 @@
     /* ---- titik balap drag: gerbang start & finish ---- */
     function gate(x, z, yaw, text, bg) {
       var bt = new Batch(), cs = Math.cos(yaw), sn = Math.sin(yaw);
-      [-1, 1].forEach(function (s) { bt.box(x + cs * s * 5.5, 3, z - sn * s * 5.5, 0.4, 6, 0.4, 0x2f353d, yaw); });
+      [-1, 1].forEach(function (s) { bt.cyl(x + cs * s * 5.5, 3, z - sn * s * 5.5, 0.22, 0.28, 6, 0x2f353d, 10); });
       bt.box(x, 6.2, z, 11.6, 1.2, 0.4, 0x111827, yaw);
       for (var i = 0; i < 12; i++) for (var j = 0; j < 2; j++) bt.box(x + cs * (i - 5.5) * 0.9, 0.09, z - sn * (i - 5.5) * 0.9 + 0, 0.9, 0.02, 0.9, (i + j) % 2 ? 0x111111 : 0xffffff, yaw);
       bt.flush();
@@ -251,13 +292,7 @@
     });
 
     /* ---- koin, jalur pejalan, titik muncul ---- */
-    var coins = [];
-    for (var cz = -190; cz <= 190; cz += 20) { coins.push({ x: (cz / 20 % 2 ? 2.2 : -2.2), z: cz + 7, v: 10 }); }
-    for (var cx = -190; cx <= 190; cx += 20) { coins.push({ x: cx + 5, z: (cx / 20 % 2 ? 147.8 : -147.8), v: 10 }); }
-    [-1, 1].forEach(function (sd) {
-      for (var gz = -100; gz <= 100; gz += 48) coins.push({ x: sd * 80, z: gz + 24, v: 25 });
-      for (var gx = 52; gx <= 118; gx += 33) [-96, -48, 0, 48, 96].forEach(function (gzz) { coins.push({ x: sd * gx, z: gzz, v: 25 }); });
-    });
+    var coins = []; // koin di jalan dihapus
     var walks = [];
     [-1, 1].forEach(function (s) { walks.push([s * 5.6, -120, s * 5.6, 120]); });
     walks.push([46, -149, 120, -149]); walks.push([-46, 149, -120, 149]); walks.push([45, 23, 120, 23]); walks.push([-45, -23, -120, -23]);

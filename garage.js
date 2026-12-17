@@ -44,7 +44,7 @@
       var st = B.state(); if (!st) return;
       $('gCoins').textContent = '🪙 ' + st.coins;
       var s = B.stats();
-      $('gStats').innerHTML = bar('Kecepatan', s.cruise, 11, '') + bar('Sprint', s.sprint, 15.5, '') + bar('Akselerasi', s.accel, 8, '') + bar('Tenaga', s.stam, 18, '') + bar('Pengereman', s.brake, 17, '');
+      $('gStats').innerHTML = bar('Kec. maks', s.top, 22, '') + bar('Akselerasi', s.accel, 17, '') + bar('Tenaga standing', s.stam, 18, '') + bar('Pengereman', s.brake, 30, '');
       $('gSlots').innerHTML = '';
       for (var i = 0; i < 3; i++) (function (i) {
         var b = document.createElement('button'), open = !!st.slots[i];

@@ -66,7 +66,7 @@
   function stats(b) {
     b = b || cur(); var s = { spd: 0, acc: 0, sta: 0, ctl: 0 };
     IDS.forEach(function (c) { var p = find(c, b.eq[c]); if (p) { s.spd += p.spd; s.acc += p.acc; s.sta += p.sta; s.ctl += p.ctl; } });
-    s.cruise = 7 + s.spd * 0.35; s.sprint = s.cruise * 1.4; s.accel = 2.6 + s.acc * 0.45; s.stam = 10 + s.sta * 0.9; s.brake = 7 + s.ctl * 1.2;
+    s.top = 15 + s.spd * 0.6; s.accel = 6 + s.acc * 1.0; s.stam = 10 + s.sta * 0.9; s.brake = 11 + s.ctl * 1.6;
     return s;
   }
   function buy(id) {
@@ -137,6 +137,7 @@
     bar(g, [0, 0.86, 0.49], BB, th * 1.2, fcol);
     bar(g, BB, SEAT, th, fcol);
     [-1, 1].forEach(function (s) { bar(g, BB, [s * 0.07, R, rz], th * 0.7, fcol); bar(g, SEAT, [s * 0.07, R, rz], th * 0.6, fcol); });
+    [[0, 1.0, 0.46], [0, 0.97, -0.38], BB, [0, 0.8, 0.5]].forEach(function (j) { ball(g, th * 0.95, fcol, j[0], j[1], j[2]); });
     // garpu
     var fkc = VIS.fk.c[P.fk];
     [-1, 1].forEach(function (s) { bar(g, [s * 0.05, 0.84, 0.5], [s * 0.07, R, fz], 0.05, fkc); });
@@ -161,8 +162,8 @@
     // seatpost + sadel
     var spc = VIS.sp.c[P.sp], sdc = VIS.sd.c[P.sd], sdw = VIS.sd.w[P.sd];
     bar(g, SEAT, [0, 1.04, -0.43], 0.05, spc);
-    box(g, sdw, 0.07, 0.34, sdc, 0, 1.06, -0.5);
-    box(g, sdw * 0.6, 0.06, 0.2, sdc, 0, 1.06, -0.28);
+    var sad = new T.Mesh(geo('sad', function () { return new T.SphereGeometry(1, 10, 6); }), mat(T, sdc)); sad.scale.set(sdw / 2, 0.055, 0.2); sad.position.set(0, 1.07, -0.5); sad.userData.noShadow = true; g.add(sad);
+    var nose = new T.Mesh(geo('sad', function () { return new T.SphereGeometry(1, 10, 6); }), mat(T, sdc)); nose.scale.set(sdw * 0.3, 0.045, 0.16); nose.position.set(0, 1.065, -0.3); nose.userData.noShadow = true; g.add(nose);
     ball(g, 0.03, boltC, 0, 1.0, -0.41);
     // gir, rantai, pedal
     var crank = new T.Group(); crank.position.set(0, G.bbY, G.bbZ); g.add(crank);
@@ -206,7 +207,9 @@
   /* Menaruh pengendara di sepeda. s: {x,y,z,yaw,v,stand (bool)}. av.userData.stand = nilai halus 0..1, bk.userData.th = sudut engkol. */
   function ride(av, bk, s, dt) {
     var u = av.userData, bu = bk.userData, G = GEO;
-    bk.position.set(s.x, s.y, s.z); bk.rotation.y = s.yaw;
+    var pit = s.pitch || 0, lean = s.lean || 0;
+    bk.rotation.order = 'YXZ'; bk.rotation.y = s.yaw; bk.rotation.x = -pit; bk.rotation.z = lean;
+    bk.position.set(s.x, s.y + G.wb * Math.sin(pit), s.z);
     var v = s.v || 0, R = bu.R || G.R;
     if (bu.w1) { bu.w1.rotation.x += v / R * dt; bu.w2.rotation.x += v / R * dt; }
     var th = bu.th || 0;
@@ -215,9 +218,9 @@
     if (bu.crank) { bu.crank.rotation.x = th; bu.pedL.rotation.x = -th; bu.pedR.rotation.x = -th; }
     var k = u.stand === undefined ? 0 : u.stand; k += ((s.stand ? 1 : 0) - k) * Math.min(1, dt * 7); u.stand = k;
     var hy = G.seatY + (1.4 - G.seatY) * k, hz = G.seatZ + (-0.16 - G.seatZ) * k, psi = 0.28 + 0.3 * k;
-    av.rotation.order = 'YXZ'; av.rotation.y = s.yaw; av.rotation.x = psi;
+    av.rotation.order = 'YXZ'; av.rotation.y = s.yaw; av.rotation.x = psi - pit * 0.85; av.rotation.z = lean;
     var yl = hy - 1.1 * Math.cos(psi), zl = hz - 1.1 * Math.sin(psi), sy = Math.sin(s.yaw), cy = Math.cos(s.yaw);
-    av.position.set(s.x + sy * zl, s.y + yl, s.z + cy * zl);
+    av.position.set(s.x + sy * zl, s.y + yl + G.wb * Math.sin(pit) * 0.95, s.z + cy * zl);
     // kaki: IK ke pedal
     var BY = G.bbY, BZ = G.bbZ, C = G.crank;
     var pL = [BY - C * Math.cos(th), BZ - C * Math.sin(th)], pR = [BY + C * Math.cos(th), BZ + C * Math.sin(th)];
