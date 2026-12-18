@@ -169,3 +169,78 @@ body.riding #joy,body.riding #jump,body.riding #btnRun,body.riding #btnMount{dis
 #view.fx{filter:saturate(1.16) contrast(1.06) brightness(1.02)}
 #vig2{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at center,transparent 58%,rgba(0,0,20,.28) 100%);z-index:3}
 #vig2.on{opacity:1}
+
+/* ===== v24 UI baru: tema balap (oranye + biru langit), kaca buram ===== */
+:root{--ac:#ff7a18;--ac2:#22d3ee;--glass:rgba(10,16,32,.58);--edge:rgba(255,255,255,.22)}
+html,body{background:#0a1020}
+.screen{background:radial-gradient(ellipse at 30% 40%,#0b1226aa,#000000d0)}
+.screen h1,#menu h1{font:900 italic clamp(44px,10vw,96px)/.95 system-ui;letter-spacing:.02em;color:#fff;text-shadow:0 4px 0 #c2410c,0 0 28px rgba(255,122,24,.55)}
+.screen h1 span{background:linear-gradient(90deg,var(--ac),#ffd166);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 0 #7c2d12)}
+#loadBar{background:#ffffff22}#loadBar div{background:linear-gradient(90deg,var(--ac),#ffd166)}
+.card,#gPanel{background:var(--glass)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--edge)!important;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.btn{background:linear-gradient(180deg,#ff9440,var(--ac));color:#1a0b00;border:0;border-radius:12px;font-weight:800;letter-spacing:.02em;box-shadow:0 3px 0 #9a3412,0 6px 14px rgba(0,0,0,.35);transition:transform .08s,filter .15s}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #9a3412}
+.btn.alt{background:linear-gradient(180deg,#ffffff26,#ffffff12);color:#fff;border:1px solid var(--edge);box-shadow:0 3px 10px rgba(0,0,0,.3)}
+.btn.big{font-size:22px;padding:16px 26px;box-shadow:0 4px 0 #9a3412,0 8px 18px rgba(0,0,0,.4)}
+#menuButtons .btn{display:flex;align-items:center;gap:12px;text-align:left;min-width:260px}
+#menuButtons .btn i{font-style:normal;font-size:1.1em;width:1.4em;text-align:center}
+#menuButtons .btn small{display:block;font-weight:500;font-size:11px;opacity:.75;margin-left:auto}
+#menu{background:linear-gradient(90deg,#050a18d9,#050a1840 62%,#0000)!important}
+#garage{background:linear-gradient(90deg,#050a18e6,#0000 58%)!important}
+#welcome{color:#ffd9b0;font-weight:600;letter-spacing:.03em}
+input{background:#ffffffee;border-radius:12px}
+.tab{background:#ffffff14;border:1px solid var(--edge);color:#e2e8f0;border-radius:999px;padding:6px 12px}
+.tab.on{background:linear-gradient(180deg,#ff9440,var(--ac));color:#1a0b00;border-color:transparent;font-weight:800}
+.item{background:#ffffff0f;border:1px solid var(--edge);border-radius:12px;padding:8px 10px}
+.item.on{border-color:var(--ac2);box-shadow:inset 0 0 0 1px var(--ac2)}
+.item b{display:block}.item small{display:block;color:#94a3b8;font-size:11px}
+.gs i{background:#ffffff1c;height:8px}.gs b{background:linear-gradient(90deg,var(--ac2),#a7f3d0)!important}
+#gCoins{color:#ffd166}
+#quality button.active,#tts button.active,#sound button.active{background:linear-gradient(180deg,#34d399,#10b981);color:#04210f;box-shadow:inset 0 0 0 2px #fff}
+/* HUD atas */
+#roomCode{background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(8px)}
+#topLeft .btn,#topRight .btn,#btnCam{background:var(--glass);color:#fff;border:1px solid var(--edge);box-shadow:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-weight:700}
+#topLeft #btnChat{background:linear-gradient(180deg,#ff9440,var(--ac));color:#1a0b00;border:0}
+#jobInfo{background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(8px);border-radius:999px;padding:7px 16px}
+#jobInfo:empty{display:none}
+/* joystik jalan kaki */
+#joy{background:radial-gradient(circle,#ffffff14,#ffffff06);border:2px solid var(--edge);backdrop-filter:blur(4px)}
+#knob{background:radial-gradient(circle at 35% 30%,#fff,#cbd5e1);box-shadow:0 3px 10px rgba(0,0,0,.4)}
+#jump,#btnRun{border:2px solid var(--edge);backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.4);font-weight:800}
+#jump{background:linear-gradient(180deg,#3b82f6cc,#1d4ed8cc)}
+#btnRun{background:linear-gradient(180deg,#f97316cc,#c2410ccc)}
+/* kontrol sepeda */
+#ridePad button{border:2px solid var(--edge);background:var(--glass);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.4),inset 0 1px 0 #ffffff33;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;letter-spacing:.03em;transition:transform .06s,background .12s}
+#ridePad button i{font-style:normal;font-size:22px;line-height:1}
+#ridePad button small{font-size:9px;font-weight:600;opacity:.8}
+#ridePad button.on,#ridePad button:active{transform:scale(.93);filter:brightness(1.25)}
+#rLeft i,#rRight i{font-size:30px}
+#rGas{background:linear-gradient(180deg,#34d399cc,#059669cc)!important;border-color:#a7f3d0aa;font-size:15px!important}
+#rGas i{font-size:30px}
+#rBrake{background:linear-gradient(180deg,#f87171cc,#b91c1ccc)!important}
+#rStand{background:linear-gradient(180deg,#60a5facc,#1d4ed8cc)!important}
+#rStand.on{background:linear-gradient(180deg,#fb923c,#ea580c)!important;box-shadow:0 0 22px #fb923caa}
+#rExit{flex-direction:row!important;background:var(--glass)!important}
+#btnMount{background:linear-gradient(180deg,#34d399,#059669);border:2px solid #fff;box-shadow:0 6px 20px rgba(0,0,0,.45);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:translateX(-50%) scale(1.06)}}
+/* speedometer + tenaga + koin */
+#speedo{display:none;position:fixed;left:50%;bottom:44px;transform:translateX(-50%);align-items:baseline;gap:5px;padding:4px 18px 6px;background:var(--glass);border:1px solid var(--edge);border-radius:16px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:6;pointer-events:none}
+#speedo b{font:900 italic 38px/1 system-ui;min-width:2ch;text-align:right}
+#speedo small{font-size:12px;opacity:.8;font-weight:700}
+#speedo.fast b{color:var(--ac);text-shadow:0 0 14px #ff7a18aa}
+body.riding #speedo{display:flex}
+#stam{bottom:24px;width:170px;height:10px;background:#ffffff22;border:1px solid var(--edge);z-index:6}
+#stam div{background:linear-gradient(90deg,var(--ac2),#a7f3d0)}
+#coinTag{display:none;position:fixed;left:calc(12px + env(safe-area-inset-left));top:94px;padding:5px 12px;background:var(--glass);border:1px solid var(--edge);border-radius:999px;font:800 14px system-ui;color:#ffd166;backdrop-filter:blur(8px);z-index:6;pointer-events:none}
+#hud:not(.hidden) #coinTag{display:block}
+/* layar landscape pendek (HP): menu ringkas 2 kolom */
+@media (max-height:520px){
+  #menu{gap:1.2vh;justify-content:center}
+  #menu h1{font-size:clamp(30px,13vh,60px);line-height:1}
+  #menu h1 br{display:none}#menu h1 span{margin-left:.25em}
+  #welcome{margin:0;font-size:13px}
+  #menuButtons{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(520px,92vw)}
+  #menuButtons .btn{min-width:0;padding:10px 12px;font-size:15px}
+  #menuButtons .btn.big{font-size:17px;padding:12px}
+  #menuButtons .btn small{display:none}
+}

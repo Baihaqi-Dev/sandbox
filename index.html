@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>ONTHEL SIM</title>
-<link rel="stylesheet" href="style.css?v=22">
+<title>BMX SIM</title>
+<link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -13,7 +13,7 @@
 
 <section id="splash" class="screen">
   <div class="figure"><i></i><i></i></div>
-  <h1>ONTHEL<br><span>SIM</span></h1>
+  <h1>BMX<br><span>SIM</span></h1>
   <div id="loadBar"><div></div></div>
   <p id="splashText">Memuat...</p>
 </section>
@@ -33,19 +33,19 @@
 </section>
 
 <section id="menu" class="screen hidden">
-  <h1>ONTHEL<br><span>SIM</span></h1>
+  <h1>BMX<br><span>SIM</span></h1>
   <p id="welcome"></p>
   <div id="menuButtons">
-    <button class="btn big" id="btnStartGame">Start</button>
-    <button class="btn big" id="btnMulti">Multiplayer</button>
-    <button class="btn alt" id="btnGarage">Garasi</button>
-    <button class="btn alt" id="btnSettings">Setting</button>
-    <button class="btn alt" id="btnCredit">Credit</button>
+    <button class="btn big" id="btnStartGame"><i>🏁</i>Start <small>main sendiri vs bot</small></button>
+    <button class="btn big" id="btnMulti"><i>🌐</i>Multiplayer <small>open world online</small></button>
+    <button class="btn alt" id="btnGarage"><i>🔧</i>Garasi</button>
+    <button class="btn alt" id="btnSettings"><i>⚙</i>Setting</button>
+    <button class="btn alt" id="btnCredit"><i>★</i>Credit</button>
   </div>
 </section>
 <section id="garage" class="screen hidden">
   <div id="gPanel">
-    <div id="gTop"><b>GARASI</b><span id="gCoins"></span></div>
+    <div id="gTop"><b>🔧 GARASI</b><span id="gCoins"></span></div>
     <div id="gSlots"></div>
     <div id="gStats"></div>
     <div id="gTabs"></div>
@@ -117,11 +117,13 @@
   <button id="btnCam">Kamera: FP</button>
   <button id="btnMount">NAIK (F)</button>
   <div id="speedfx"></div>
+  <div id="speedo"><b>0</b><small>km/j</small></div>
+  <div id="coinTag">🪙 0</div>
   <div id="ridePad">
-    <button id="rLeft">◀</button><button id="rRight">▶</button>
-    <button id="rGas">GAYUH</button><button id="rRev">MUNDUR</button>
-    <button id="rBrake">REM</button><button id="rStand">STANDING<br><small>tahan=angkat roda</small></button>
-    <button id="rExit">TURUN</button>
+    <button id="rLeft"><i>◀</i></button><button id="rRight"><i>▶</i></button>
+    <button id="rGas"><i>🚴</i>GAYUH</button><button id="rRev"><i>↺</i>MUNDUR</button>
+    <button id="rBrake"><i>✋</i>REM</button><button id="rStand"><i>⤴</i>WHEELIE<small>tahan</small></button>
+    <button id="rExit">⬇ TURUN</button>
   </div>
 </div>
 
@@ -149,16 +151,16 @@
   window.SUPABASE_URL = 'https://bugwmxikyjkemmifpglm.supabase.co';
   window.SUPABASE_KEY = 'sb_publishable_kb7ZLKIY_C20Y5RwgLDL-Q_0Oyz2jt3';
 </script>
-<script defer src="multiplayer.js?v=22"></script>
+<script defer src="multiplayer.js?v=24"></script>
 <!-- ===== /MULTIPLAYER ===== -->
-<script defer src="models.js?v=22"></script>
-<script defer src="account.js?v=22"></script>
-<script defer src="voice.js?v=22"></script>
-<script defer src="audio.js?v=22"></script>
-<script defer src="bike.js?v=22"></script>
-<script defer src="garage.js?v=22"></script>
-<script defer src="city.js?v=22"></script>
-<script defer src="story.js?v=22"></script>
-<script defer src="game.js?v=22"></script>
+<script defer src="models.js?v=24"></script>
+<script defer src="account.js?v=24"></script>
+<script defer src="voice.js?v=24"></script>
+<script defer src="audio.js?v=24"></script>
+<script defer src="bike.js?v=24"></script>
+<script defer src="garage.js?v=24"></script>
+<script defer src="city.js?v=24"></script>
+<script defer src="story.js?v=24"></script>
+<script defer src="game.js?v=24"></script>
 </body>
 </html>

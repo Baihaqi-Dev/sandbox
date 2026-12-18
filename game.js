@@ -197,20 +197,23 @@
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { b.addEventListener(n, function () { ctl[key] = 0; b.classList.remove('on'); }); });
   }
   holdBtn('rLeft', 'l'); holdBtn('rRight', 'r'); holdBtn('rGas', 'gas'); holdBtn('rRev', 'rev'); holdBtn('rBrake', 'brake');
-  var standT = 0;
-  function doHop() { if (playing && grounded && story.hop()) { vy = 7.5; grounded = false; } }
-  $('rStand').addEventListener('pointerdown', function (e) { e.preventDefault(); standT = performance.now(); });
-  $('rStand').addEventListener('pointerup', function () { if (!playing || mode !== 'match') return; if (performance.now() - standT > 350) doHop(); else $('rStand').classList.toggle('on', story.toggleStand()); });
+  var standTimer = 0, wheelOn = false, standBtn = $('rStand');
+  function wheelStart() { if (playing && mode === 'match' && story.setWheelie(true)) { wheelOn = true; standBtn.classList.add('on'); } }
+  function wheelEnd() { if (wheelOn) { story.setWheelie(false); wheelOn = false; standBtn.classList.remove('on'); } }
+  standBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); try { standBtn.setPointerCapture(e.pointerId); } catch (x) {} clearTimeout(standTimer); standTimer = setTimeout(wheelStart, 280); });
+  standBtn.addEventListener('pointerup', function () { clearTimeout(standTimer); wheelEnd(); });
+  ['pointercancel', 'lostpointercapture'].forEach(function (n) { standBtn.addEventListener(n, function () { clearTimeout(standTimer); wheelEnd(); }); });
   function toggleRide() { if (playing && mode === 'match' && me) { var was = story.riding(); story.toggleRide(me.position, me.rotation.y); if (was) yawOff = 0; } }
   $('rExit').addEventListener('pointerdown', function (e) { e.preventDefault(); toggleRide(); });
   $('btnMount').addEventListener('pointerdown', function (e) { e.preventDefault(); toggleRide(); });
   function camToggle() { tpv = !tpv; camPitch = tpv ? 0.3 : 0.05; $('btnCam').textContent = tpv ? 'Kamera: TP' : 'Kamera: FP'; }
   $('btnCam').addEventListener('click', camToggle);
+  addEventListener('keyup', function (e) { if (e.code === 'KeyX') wheelEnd(); });
   addEventListener('keydown', function (e) {
     if (e.target.tagName === 'INPUT') return;
     if (e.code === 'KeyV') camToggle();
     else if (playing && mode === 'match') {
-      if (e.code === 'KeyF') toggleRide(); else if (e.code === 'KeyC') $('rStand').classList.toggle('on', story.toggleStand()); else if (e.code === 'KeyX') doHop();
+      if (e.code === 'KeyF') toggleRide(); else if (e.code === 'KeyX' && !e.repeat) wheelStart();
     }
   });
   function jump() { if (playing && grounded && !frozen() && !(mode === 'match' && story.riding())) { vy = 9.5; grounded = false; } }
@@ -248,7 +251,7 @@
     moonMat.color.setHex(LOOK.moon || 0xdfe8ff);
   }
   var CREDITS = [
-    ['Game', 'ONTHEL SIM · BMX'],
+    ['Game', 'BMX SIM'],
     ['Ide & Arahan', 'Pemilik proyek (edit nama di CREDITS pada game.js)'],
     ['Konsep, Kode, Model 3D, Suara', 'Dibuat bersama Claude (Anthropic)'],
     ['Teknologi', 'Three.js · Supabase Realtime · GitHub Pages'],
@@ -579,7 +582,7 @@
   /* ---- Loop ---- */
   var clock = new T.Clock(), want = new T.Vector3();
   function turn(from, to, k) { return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k; }
-  var lastMerge = 0, lastDir = 0, eyeAdd = 0, fovCur = 60, rollCur = 0, mountShown = false;
+  var lastKmh = -1, lastCoins = -1, lastMerge = 0, lastDir = 0, eyeAdd = 0, fovCur = 60, rollCur = 0, mountShown = false;
   function update(dt, t) {
     var now0 = performance.now();
     var ix = input.x + (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
@@ -625,7 +628,8 @@
     if (p.y <= floor || (grounded && vy <= 0 && p.y - floor < 0.4)) { p.y = floor; if (!wasG && mode === 'match') story.land(imp - 24 * dt); vy = 0; grounded = true; }
     else grounded = false;
     if (!grounded) anim = 3;
-    if (rd) anim = !grounded ? 12 : story.standing() ? 11 : 10;
+    if (mode === 'match') { var kmh = Math.round(Math.abs(story.speed()) * 3.6); if (kmh !== lastKmh) { lastKmh = kmh; $('speedo').firstChild.textContent = kmh; $('speedo').classList.toggle('fast', kmh > 45); } var cn = window.Bike.state(); if (cn && cn.coins !== lastCoins) { lastCoins = cn.coins; $('coinTag').textContent = '🪙 ' + cn.coins; } }
+    if (rd) anim = (!grounded || story.wheelie()) ? 12 : story.posing() ? 11 : 10;
     if (!rd) animate(me, anim, dt, t);
     if (mode === 'match') { story.update(p, dt, t); story.poseMe(p, me.rotation.y, dt, t, tpv, grounded); var near = story.nearBike(p); if (near !== mountShown) { mountShown = near; $('btnMount').style.display = near ? 'block' : 'none'; } }
 

@@ -98,15 +98,15 @@
       for (var a = 0; a < sh; a++) for (var b = 0; b < sw; b++) { this._tri(rows[a][b], rows[a + 1][b], rows[a][b + 1]); this._tri(rows[a][b + 1], rows[a + 1][b], rows[a + 1][b + 1]); }
     };
     // UV miring (planar) dari posisi dunia agar tekstur tampak merata di semua sisi tanpa sambungan
-    function uvOf(P, sc) {
+    function uvOf(P, sc, top) {
       var uv = new Array(P.length / 3 * 2);
-      for (var i = 0, j = 0; i < P.length; i += 3, j += 2) { var x = P[i], y = P[i + 1], z = P[i + 2]; uv[j] = (x * 0.8 + z * 0.6) / sc; uv[j + 1] = (y * 0.9 + (x * 0.6 - z * 0.8) * 0.5) / sc; }
+      for (var i = 0, j = 0; i < P.length; i += 3, j += 2) { var x = P[i], y = P[i + 1], z = P[i + 2]; if (top) { uv[j] = x / sc; uv[j + 1] = z / sc; continue; } uv[j] = (x * 0.8 + z * 0.6) / sc; uv[j + 1] = (y * 0.9 + (x * 0.6 - z * 0.8) * 0.5) / sc; }
       return uv;
     }
-    Batch.prototype.flush = function (kind, scale) {
+    Batch.prototype.flush = function (kind, scale, top) {
       if (!this.n) return;
       var geom = new T.BufferGeometry(), M = window.Models, tx = M && kind ? M.tex(kind) : null;
-      if (tx) geom.setAttribute('uv', new T.Float32BufferAttribute(uvOf(this.P, scale || 4), 2));
+      if (tx) geom.setAttribute('uv', new T.Float32BufferAttribute(uvOf(this.P, scale || 4, top), 2));
       geom.setAttribute('position', new T.Float32BufferAttribute(this.P, 3));
       geom.setAttribute('normal', new T.Float32BufferAttribute(this.N, 3));
       geom.setAttribute('color', new T.Float32BufferAttribute(this.C, 3));
@@ -131,7 +131,8 @@
     }
 
     /* ---- jalan, trotoar, marka ---- */
-    var ASPH = 0x3b3e44, CONC = 0x9ca0a6, WALKC = 0xb4b7bd, LINE = 0xe5e7eb, YEL = 0xf2c230;
+    var ASPH = 0xffffff, CONC = 0x9ca0a6, WALKC = 0xffffff, LINE = 0xe5e7eb, YEL = 0xf2c230;
+    var marks = new Batch(), wk = new Batch(); // marka jalan (tanpa tekstur) dan trotoar (tekstur paving, sama dengan desa)
     function road(x1, z1, x2, z2, wd) { // sumbu x atau z
       var cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, lx = Math.abs(x2 - x1), lz = Math.abs(z2 - z1);
       roads.box(cx, -0.04, cz, lz === 0 ? lx : wd, 0.18, lx === 0 ? lz : wd, ASPH);
@@ -139,10 +140,10 @@
       for (var s = -len / 2 + 3; s < len / 2 - 2; s += 8) {
         var px = ew ? cx + s : cx, pz = ew ? cz : cz + s;
         if (Math.abs(px) < 6 && ew) continue;
-        roads.box(px, 0.06, pz, ew ? 3 : 0.18, 0.02, ew ? 0.18 : 3, YEL);
+        marks.box(px, 0.06, pz, ew ? 3 : 0.18, 0.02, ew ? 0.18 : 3, YEL);
       }
     }
-    function walk(x, z, w, d) { roads.box(x, 0.0, z, w, 0.2, d, WALKC); }
+    function walk(x, z, w, d) { wk.box(x, 0.0, z, w, 0.2, d, WALKC); }
     // jalan utama (sambungan dari desa) dan jalan lingkar
     road(0, -205, 0, -131, 9); road(0, 131, 0, 205, 9);
     [-131, 131].forEach(function (z0) { var s = z0 < 0 ? -1 : 1; for (var k = -1; k <= 1; k += 2) walk(k * 5.3, s * (z0 === -131 ? 168 : 168), 1.4, 74); });
@@ -155,9 +156,22 @@
     var STREETS = [-120, -72, -24, 24, 72, 120];
     [-1, 1].forEach(function (sd) { STREETS.forEach(function (z) { road(sd * 45, z, sd * 121, z, 7); }); });
     // zebra cross (bar memanjang searah lalu lintas)
-    function zebra(cx, cz, alongX) { for (var zi = -3; zi <= 3; zi++) { if (alongX) roads.box(cx, 0.07, cz + zi * 1.15, 3, 0.02, 0.6, 0xf5f5f5); else roads.box(cx + zi * 1.15, 0.07, cz, 0.6, 0.02, 3, 0xf5f5f5); } }
+    function zebra(cx, cz, alongX) { for (var zi = -3; zi <= 3; zi++) { if (alongX) marks.box(cx, 0.07, cz + zi * 1.15, 3, 0.02, 0.6, 0xf5f5f5); else marks.box(cx + zi * 1.15, 0.07, cz, 0.6, 0.02, 3, 0xf5f5f5); } }
     [-1, 1].forEach(function (s1) { [-1, 1].forEach(function (s2) { zebra(s1 * 100, s2 * 150, true); zebra(s1 * 125, s2 * 96, false); }); zebra(0, s1 * 165, false); });
-    roads.flush('asphalt2', 5);
+    // garis tepi putih ganda seperti jalan desa (putus di persimpangan)
+    function edges(horiz, c, a0, a1, gaps) {
+      var segs = [[a0, a1]];
+      gaps.forEach(function (gp) { var n = []; segs.forEach(function (sg) { if (gp[1] <= sg[0] || gp[0] >= sg[1]) { n.push(sg); return; } if (gp[0] > sg[0]) n.push([sg[0], gp[0]]); if (gp[1] < sg[1]) n.push([gp[1], sg[1]]); }); segs = n; });
+      [-1, 1].forEach(function (sd) { segs.forEach(function (sg) { var L = sg[1] - sg[0], m = (sg[0] + sg[1]) / 2, o = c + sd * 4.15; if (horiz) marks.box(m, 0.06, o, L, 0.02, 0.14, 0xe9edf0); else marks.box(o, 0.06, m, 0.14, 0.02, L, 0xe9edf0); }); });
+    }
+    var sg1 = [];
+    STREETS.forEach(function (z) { sg1.push([z - 3.7, z + 3.7]); });
+    [-1, 1].forEach(function (sg) {
+      edges(true, sg * 150, -205, 205, [[-6.9, 6.9], [120.4, 129.6], [-129.6, -120.4]]);
+      edges(false, sg * 125, -205, 205, [[-154.6, -145.4], [145.4, 154.6]].concat(sg1));
+    });
+    [[131, 205], [-205, -131]].forEach(function (r) { edges(false, 0, r[0], r[1], [[-154.6, -145.4], [145.4, 154.6]]); });
+    roads.flush('asphalt', 6); wk.flush('paving', 3, true); marks.flush();
 
     /* ---- bangunan ---- */
     var B = [new Batch(), new Batch()]; // satu per sisi (timur/barat) agar bisa dipotong kamera

@@ -13,7 +13,7 @@
     var group = new T.Group(); group.visible = false; api.scene.add(group);
     var st = fresh(), timers = [], subTimer = 0, bs = null, fpBike = null, tok = 0;
     // keadaan sepeda
-    var riding = true, v = 0, stamina = 10, standing = false, standK = 0, steerSm = 0, pitchK = 0, kickT = 0, grounded = true, parked = { x: 0, z: 0, yaw: 0 };
+    var wheelie = false, gasPose = false, riding = true, v = 0, stamina = 10, standing = false, standK = 0, steerSm = 0, pitchK = 0, kickT = 0, grounded = true, parked = { x: 0, z: 0, yaw: 0 };
     var shakeK = 0, bumpT = 0, bkT = 0, tickT = 0, infoT = 0, windT = 0, lastPos = null, tiredT = 0;
     var pads = [], bikes = {}, bcode = {}, bots = [], npcs = [], finMark = null, built = false, myBike = null, myRider = null;
 
@@ -78,7 +78,7 @@
     function toggleRide(p, yaw) { // mengembalikan true bila sekarang naik
       if (!st.on || st.race || st.results) return riding;
       if (riding) {
-        parked = { x: p.x, z: p.z, yaw: yaw }; v = 0; standing = false; $('rStand').classList.remove('on'); setRiding(false); fpBike.visible = false;
+        parked = { x: p.x, z: p.z, yaw: yaw }; v = 0; standing = false; wheelie = false; gasPose = false; $('rStand').classList.remove('on'); setRiding(false); fpBike.visible = false;
         Sfx.tone(300, 160, 0.12, 'square', 0.06); api.toast('Turun dari sepeda. Dekati sepeda dan tekan NAIK.');
       } else {
         if (Math.hypot(p.x - parked.x, p.z - parked.z) > 6) { api.toast('Sepeda terlalu jauh (' + Math.round(Math.hypot(p.x - parked.x, p.z - parked.z)) + ' m).'); return false; }
@@ -145,13 +145,15 @@
     function frozen() { return !st.on || !!(st.race && st.race.count > 0) || st.results; }
     // c: {steer: -1..1 (kanan positif), gas, rev, brake}. Mengembalikan {speed, dyaw}.
     function rideStep(dt, c) {
-      var top = bs.top * (standing && stamina > 0 ? 1 : 0.86), acc = bs.accel * (standing && stamina > 0 ? 1.45 : 1);
-      if (c.gas) { if (v < top) v = Math.min(top, v + acc * dt * (v < 0 ? 2 : 1)); else v = Math.max(top, v - 4 * dt); }
+      var gasOn = !!c.gas || wheelie; gasPose = gasOn && v > -0.5;
+      var top = bs.top * (standing && stamina > 0 ? 1 : 0.86) * (wheelie ? 0.92 : 1), acc = bs.accel * (standing && stamina > 0 ? 1.45 : 1);
+      if (gasOn) { if (v < top) v = Math.min(top, v + acc * dt * (v < 0 ? 2 : 1)); else v = Math.max(top, v - 4 * dt); }
       else if (c.rev && !c.brake) { if (v > 0.5) v = Math.max(0, v - bs.brake * dt); else v = Math.max(-4.5, v - 5 * dt); }
       else v -= Math.sign(v) * Math.min(Math.abs(v), 1.3 * dt);
       if (c.brake) { var bv = Math.min(Math.abs(v), bs.brake * 1.5 * dt); if (Math.abs(v) > 7 && bv > 0) { windT = windT; if (Math.random() < dt * 6) Sfx.noise(0.25, 0.09, 2400, 2, 'bandpass'); } v -= Math.sign(v) * bv; }
+      if (wheelie) { stamina = Math.max(0, stamina - dt * 1.1); if (stamina <= 0) { wheelie = false; tiredT = 2; $('rStand').classList.remove('on'); Sfx.tired(); api.toast('Tenaga habis.'); } }
       if (standing) { stamina = Math.max(0, stamina - dt * 0.8); if (stamina <= 0) { standing = false; tiredT = 2; $('rStand').classList.remove('on'); Sfx.tired(); api.toast('Tenaga habis, duduk dulu.'); } }
-      else stamina = Math.min(bs.stam, stamina + dt * 1.6);
+      else if (!wheelie) stamina = Math.min(bs.stam, stamina + dt * 1.6);
       var sv = Math.abs(v), rate = (2.7 - Math.min(1.6, sv * 0.075)) * (0.35 + 0.65 * Math.min(1, sv / 3)) * (1 + (bs.brake - 11) * 0.01);
       var dyaw = -c.steer * rate * dt * (v < -0.1 ? -1 : 1);
       steerSm += (c.steer - steerSm) * Math.min(1, dt * 7);
@@ -163,7 +165,12 @@
       if (!standing && tiredT > 0) { api.toast('Istirahat sebentar...'); return false; }
       standing = !standing; if (standing && Math.abs(v) > 4) kickT = 0.5; return standing;
     }
-    function hop() { if (!riding) return false; kickT = 0.55; Sfx.tone(300, 520, 0.12, 'triangle', 0.08); return true; }
+    function setWheelie(on) {
+      if (!riding) { wheelie = false; return false; }
+      if (on && (tiredT > 0 || stamina <= 0.5)) { api.toast('Istirahat sebentar...'); return false; }
+      if (on && !wheelie) Sfx.tone(260, 420, 0.1, 'triangle', 0.07);
+      wheelie = !!on; return wheelie;
+    }
     function land(vy) { if (vy < -4) { Sfx.thud(0.4); shakeK = Math.min(0.5, -vy * 0.03); } }
 
     /* ---- pembaruan per frame ---- */
@@ -173,14 +180,14 @@
     function poseMe(p, yaw, dt, t, tpv, isGrounded) {
       if (!st.on || !myBike) return;
       grounded = isGrounded; if (tiredT > 0) tiredT -= dt;
-      standK += ((standing ? 1 : 0) - standK) * Math.min(1, dt * 8);
+      standK += (((standing || gasPose || wheelie) ? 1 : 0) - standK) * Math.min(1, dt * 8);
       kickT = Math.max(0, kickT - dt);
-      var tgt = (!grounded ? 0.3 : 0) + (kickT > 0 ? 0.5 * Math.sin(Math.min(1, kickT / 0.5) * Math.PI) : 0) + (standing && v > 6 && stamina > 0 ? 0.12 : 0);
+      var tgt = (!grounded ? 0.3 : 0) + (wheelie ? 0.5 : 0) + (kickT > 0 ? 0.5 * Math.sin(Math.min(1, kickT / 0.5) * Math.PI) : 0);
       pitchK += (tgt - pitchK) * Math.min(1, dt * 9);
-      if (fpBike) { fpBike.userData.inner.position.y = -0.4 * standK; fpBike.visible = !tpv; }
+      if (fpBike) { fpBike.userData.inner.position.y = -0.4 * standK; fpBike.visible = !!(riding && !tpv); }
       if (riding) {
         myRider.visible = myBike.visible = !!tpv;
-        if (tpv) B.ride(myRider, myBike, { x: p.x, y: p.y, z: p.z, yaw: yaw, v: v, stand: standing, pitch: pitchK, lean: steerSm * clamp(Math.abs(v) * 0.03, 0, 0.32) }, dt);
+        if (tpv) B.ride(myRider, myBike, { x: p.x, y: p.y, z: p.z, yaw: yaw, v: v, stand: standing || gasPose || wheelie, pitch: pitchK, lean: steerSm * clamp(Math.abs(v) * 0.03, 0, 0.32) }, dt);
       } else {
         myRider.visible = false; myBike.visible = true;
         myBike.rotation.order = 'YXZ'; myBike.rotation.set(0, parked.yaw, 0); myBike.position.set(parked.x, api.height(parked.x, parked.z), parked.z);
@@ -210,7 +217,7 @@
         q.v += (Math.hypot(q.x - ox, q.z - oz) / Math.max(dt, 0.001) - q.v) * 0.2;
         q.lean += (clamp(-ang(q.yaw - oy) / Math.max(dt, 0.001) * 0.12, -0.32, 0.32) - q.lean) * 0.15;
         if (!vis) return;
-        if (rd) B.ride(o.g, b, { x: q.x, y: q.y, z: q.z, yaw: q.yaw, v: q.v, stand: o.anim === 11, pitch: o.anim === 12 ? 0.3 : 0, lean: q.lean }, dt);
+        if (rd) B.ride(o.g, b, { x: q.x, y: q.y, z: q.z, yaw: q.yaw, v: q.v, stand: o.anim >= 11, pitch: o.anim === 12 ? 0.4 : 0, lean: q.lean }, dt);
         else { o.g.rotation.order = 'YXZ'; o.g.rotation.x = 0; o.g.rotation.z = 0; o.g.position.set(q.x, q.y, q.z); o.g.rotation.y = q.yaw; api.animate(o.g, o.anim, dt, t); }
       });
       var r = st.race;
@@ -242,7 +249,7 @@
         if (windT <= 0 && Math.abs(v) > 2) { windT = 0.22; Sfx.noise(0.32, 0.015 + 0.1 * fx, 450 + fx * 1100, 0.7, 'bandpass', 0, 'in'); if (Math.abs(v) > 5) Sfx.tone(70 + Math.abs(v) * 4, 60 + Math.abs(v) * 4, 0.2, 'sine', 0.02 + 0.03 * fx); }
       }
       if (frozen()) { $('stam').style.opacity = 0; return; }
-      var sb = $('stam'); sb.style.opacity = riding && stamina < bs.stam - 0.05 ? 1 : 0; sb.firstChild.style.width = (stamina / bs.stam * 100) + '%'; sb.firstChild.style.background = stamina < 2.5 ? '#ef4444' : '#22c55e';
+      var sb = $('stam'); sb.style.opacity = riding ? 1 : 0; sb.firstChild.style.width = (stamina / bs.stam * 100) + '%'; sb.firstChild.style.background = stamina < 2.5 ? '#ef4444' : '#22c55e';
       bkT -= dt; if (st.kind === 'online' && bkT <= 0) { bkT = 4; api.send({ t: 'bk', b: B.code() }); }
       // lingkaran start (harus naik sepeda)
       if (!r) {
@@ -329,7 +336,7 @@
     }
     return {
       begin: begin, finish: finish, update: update, camera: camera, receive: receive, frozen: frozen,
-      rideStep: rideStep, bump: bump, toggleStand: toggleStand, hop: hop, land: land, toggleRide: toggleRide, nearBike: nearBike, poseMe: poseMe,
+      rideStep: rideStep, bump: bump, toggleStand: toggleStand, setWheelie: setWheelie, posing: function () { return standing || gasPose || wheelie; }, wheelie: function () { return wheelie; }, land: land, toggleRide: toggleRide, nearBike: nearBike, poseMe: poseMe,
       riding: function () { return st.on && riding; }, standing: function () { return st.on && riding && standing; }, speed: function () { return v; },
       fx: fxLevel, eye: function () { return 0.4 * standK; }, shake: function () { return riding ? 0.012 * fxLevel() * fxLevel() + shakeK * 0.2 : shakeK * 0.2; },
       steer: function () { return steerSm; },
