@@ -109,17 +109,150 @@
           g.lineTo(x + rand() * 4 - 2, y - 4 - rand() * 7);
           g.stroke();
         }
+      }),
+    // ---- tekstur tambahan v22 (bagian sepeda, garasi, kota) ----
+    carbon: () =>
+      texture((g, s) => {
+        g.fillStyle = '#6b6b6b'; g.fillRect(0, 0, s, s);
+        const c = 16;
+        for (let y = 0; y < s / c; y++) for (let x = 0; x < s / c; x++) {
+          const dir = (x + y) % 2, gr = dir ? g.createLinearGradient(x * c, y * c, x * c + c, y * c) : g.createLinearGradient(x * c, y * c, x * c, y * c + c);
+          gr.addColorStop(0, '#2a2a2a'); gr.addColorStop(0.5, '#b4b4b4'); gr.addColorStop(1, '#3a3a3a');
+          g.fillStyle = gr; g.fillRect(x * c + 1, y * c + 1, c - 2, c - 2);
+        }
+      }),
+    brushed: () =>
+      texture((g, s) => {
+        g.fillStyle = '#d6d6d6'; g.fillRect(0, 0, s, s);
+        for (let i = 0; i < 420; i++) { const v = 150 + rand() * 105; g.fillStyle = `rgba(${v},${v},${v},${0.35 + rand() * 0.4})`; g.fillRect(rand() * s, 0, 1 + rand() * 1.5, s); }
+        for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(0,0,0,${rand() * 0.12})`; g.fillRect(rand() * s, rand() * s, 1, 10 + rand() * 40); }
+      }),
+    flake: () =>
+      texture((g, s) => {
+        g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, s, s);
+        for (let i = 0; i < 2600; i++) { const v = rand() > 0.45 ? 255 : 150; g.fillStyle = `rgba(${v},${v},${v},${0.1 + rand() * 0.3})`; const r = 0.6 + rand() * 1.4; g.fillRect(rand() * s, rand() * s, r, r); }
+        for (let i = 0; i < 22; i++) { g.strokeStyle = `rgba(0,0,0,${0.05 + rand() * 0.07})`; g.beginPath(); g.moveTo(rand() * s, rand() * s); g.lineTo(rand() * s, rand() * s); g.stroke(); }
+      }),
+    rubber: () =>
+      texture((g, s) => {
+        g.fillStyle = '#6a6a6a'; g.fillRect(0, 0, s, s);
+        const rows = 8, lug = s / rows;
+        for (let r = 0; r < rows; r++) {
+          const off = (r % 2) * (s / 8);
+          for (let c = 0; c < 4; c++) {
+            const x = c * (s / 4) + off + 6, w = s / 4 - 18;
+            g.fillStyle = '#f2f2f2'; g.beginPath(); g.moveTo(x, r * lug + 3); g.lineTo(x + w, r * lug + 3 + (r % 2 ? 7 : 0)); g.lineTo(x + w, r * lug + lug - 3); g.lineTo(x, r * lug + lug - 3 - (r % 2 ? 0 : 7)); g.closePath(); g.fill();
+          }
+        }
+        for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(0,0,0,${rand() * 0.25})`; g.fillRect(rand() * s, rand() * s, 1.5, 1.5); }
+      }),
+    leather: () =>
+      texture((g, s) => {
+        g.fillStyle = '#d9d2ca'; g.fillRect(0, 0, s, s);
+        for (let i = 0; i < 3800; i++) { g.fillStyle = `rgba(0,0,0,${rand() * 0.22})`; g.beginPath(); g.arc(rand() * s, rand() * s, 0.8 + rand() * 1.6, 0, 7); g.fill(); }
+        for (let i = 0; i < 90; i++) { g.strokeStyle = `rgba(0,0,0,${0.04 + rand() * 0.08})`; g.beginPath(); const x = rand() * s, y = rand() * s; g.moveTo(x, y); g.lineTo(x + rand() * 30 - 15, y + rand() * 30 - 15); g.stroke(); }
+        g.strokeStyle = 'rgba(255,255,255,.55)'; g.setLineDash([6, 5]); g.lineWidth = 2; g.strokeRect(10, 10, s - 20, s - 20);
+      }),
+    knurl: () =>
+      texture((g, s) => {
+        g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, s, s);
+        g.strokeStyle = '#f0f0f0'; g.lineWidth = 2;
+        for (let i = -s; i < s * 2; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + s, s); g.stroke(); g.beginPath(); g.moveTo(i, s); g.lineTo(i + s, 0); g.stroke(); }
+        g.strokeStyle = '#3a3a3a'; g.lineWidth = 1;
+        for (let i = -s; i < s * 2; i += 16) { g.beginPath(); g.moveTo(i + 8, 0); g.lineTo(i + 8 + s, s); g.stroke(); }
+      }),
+    plate: () =>
+      texture((g, s) => {
+        g.fillStyle = '#a8a8a8'; g.fillRect(0, 0, s, s);
+        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+          const cx = x * 32 + 16 + (y % 2 ? 16 : 0), cy = y * 32 + 16, a = (y % 2 ? 0.8 : -0.8);
+          g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = '#f4f4f4'; g.beginPath(); g.ellipse(0, 0, 11, 3.5, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(2, 2, 11, 3, 0, 0, 7); g.fill(); g.restore();
+        }
+      }),
+    chainlink: () =>
+      texture((g, s) => {
+        g.fillStyle = '#5a5a5a'; g.fillRect(0, 0, s, s);
+        for (let i = 0; i < 16; i++) { g.strokeStyle = i % 2 ? '#d8d8d8' : '#9a9a9a'; g.lineWidth = 6; g.beginPath(); g.ellipse(s / 2, i * 16 + 8, 70, 11, 0, 0, 7); g.stroke(); }
+      }),
+    concrete: () =>
+      texture((g, s) => {
+        speckle(g, s, '#bdbdbd', 0.2, 6000);
+        for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(0,0,0,${0.04 + rand() * 0.06})`; g.beginPath(); g.ellipse(rand() * s, rand() * s, 6 + rand() * 30, 4 + rand() * 18, rand() * 3, 0, 7); g.fill(); }
+        g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; g.strokeRect(0, 0, s, s);
+      }),
+    corrugated: () =>
+      texture((g, s) => {
+        for (let x = 0; x < s; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, '#6b6b6b'); gr.addColorStop(0.5, '#f4f4f4'); gr.addColorStop(1, '#6b6b6b'); g.fillStyle = gr; g.fillRect(x, 0, 16, s); }
+        for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(90,50,20,${rand() * 0.14})`; g.fillRect(rand() * s, rand() * s, 2, 6 + rand() * 14); }
+      }),
+    asphalt2: () =>
+      texture((g, s) => {
+        speckle(g, s, '#55585d', 0.3, 9000);
+        for (let i = 0; i < 14; i++) { g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 1 + rand() * 1.5; g.beginPath(); let x = rand() * s, y = rand() * s; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += rand() * 30 - 15; y += rand() * 30 - 15; g.lineTo(x, y); } g.stroke(); }
+      }),
+    disc: () =>
+      texture((g, s) => {
+        g.fillStyle = '#d0d0d0'; g.beginPath(); g.arc(s / 2, s / 2, s / 2, 0, 7); g.fill();
+        for (let i = 0; i < 12; i++) { g.save(); g.translate(s / 2, s / 2); g.rotate(i * Math.PI / 6); const gr = g.createLinearGradient(0, 0, s / 2, 0); gr.addColorStop(0, 'rgba(0,0,0,.25)'); gr.addColorStop(1, 'rgba(255,255,255,.35)'); g.fillStyle = gr; g.fillRect(20, -4, s / 2 - 40, 8); g.restore(); }
+        g.fillStyle = '#888'; g.beginPath(); g.arc(s / 2, s / 2, 22, 0, 7); g.fill();
+      }),
+    spokes: () =>
+      texture((g, s) => {
+        g.clearRect(0, 0, s, s); g.strokeStyle = '#f0f0f0'; g.lineWidth = 3;
+        for (let i = 0; i < 36; i++) { const a = i * Math.PI / 18; g.beginPath(); g.moveTo(s / 2 + Math.cos(a + 0.25) * 26, s / 2 + Math.sin(a + 0.25) * 26); g.lineTo(s / 2 + Math.cos(a) * (s / 2 - 2), s / 2 + Math.sin(a) * (s / 2 - 2)); g.stroke(); }
+      }),
+    mag5: () =>
+      texture((g, s) => {
+        g.clearRect(0, 0, s, s); g.fillStyle = '#f2f2f2';
+        g.beginPath(); g.arc(s / 2, s / 2, 34, 0, 7); g.fill();
+        for (let i = 0; i < 5; i++) { g.save(); g.translate(s / 2, s / 2); g.rotate(i * Math.PI * 2 / 5); g.beginPath(); g.moveTo(0, -20); g.lineTo(30, -s / 2 + 6); g.lineTo(-30, -s / 2 + 6); g.closePath(); g.fill(); g.restore(); }
+        g.lineWidth = 12; g.strokeStyle = '#f2f2f2'; g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 8, 0, 7); g.stroke();
+      }),
+    rotor: () =>
+      texture((g, s) => {
+        g.clearRect(0, 0, s, s); g.fillStyle = '#e6e6e6'; g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 2, 0, 7); g.arc(s / 2, s / 2, 40, 0, 7, true); g.fill('evenodd');
+        g.globalCompositeOperation = 'destination-out';
+        for (let i = 0; i < 18; i++) { g.save(); g.translate(s / 2, s / 2); g.rotate(i * Math.PI / 9); g.beginPath(); g.ellipse(s / 2 - 36, 0, 12, 5, 0, 0, 7); g.fill(); g.restore(); }
+        for (let i = 0; i < 6; i++) { g.save(); g.translate(s / 2, s / 2); g.rotate(i * Math.PI / 3); g.beginPath(); g.arc(70, 0, 11, 0, 7); g.fill(); g.restore(); }
+        g.globalCompositeOperation = 'source-over';
       })
   };
 
+  // Gigi sprocket (alpha): jumlah gigi menentukan gambar. Dipanggil lewat nama 'gearNN'.
+  function gearTexture(teeth) {
+    return texture((g, s) => {
+      g.clearRect(0, 0, s, s); const cx = s / 2, ro = s / 2 - 2, ri = ro - 14;
+      g.fillStyle = '#f0f0f0'; g.beginPath();
+      for (let i = 0; i < teeth * 2; i++) { const a = i * Math.PI / teeth, r = i % 2 ? ri : ro; const px = cx + Math.cos(a) * r, py = cx + Math.sin(a) * r; if (i) g.lineTo(px, py); else g.moveTo(px, py); }
+      g.closePath(); g.fill();
+      g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(cx, cx, 26, 0, 7); g.fill();
+      for (let i = 0; i < 5; i++) { g.save(); g.translate(cx, cx); g.rotate(i * Math.PI * 2 / 5); g.beginPath(); g.ellipse(ri * 0.55, 0, ri * 0.22, ri * 0.14, 0, 0, 7); g.fill(); g.restore(); }
+      g.globalCompositeOperation = 'source-over';
+    });
+  }
+
   const texCache = {};
   const matCache = {};
+  function getTex(kind) {
+    if (!texCache[kind]) {
+      const gm = /^gear(\d+)$/.exec(kind);
+      texCache[kind] = gm ? gearTexture(+gm[1]) : TEX[kind]();
+    }
+    return texCache[kind];
+  }
+  // geometri kotak dengan UV mengikuti ukuran dunia (satu ulangan tiap `tile` meter)
+  function texBox(w, h, d, tile) {
+    const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+    for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0] / tile, uv.getY(i) * dims[f][1] / tile); }
+    return g;
+  }
+  function scaleUV(g, su, sv) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv); return g; }
   /** Material standar bersama. kind = nama tekstur (opsional). */
   function material(color, kind, options) {
     const key = `${color}|${kind}|${JSON.stringify(options || {})}`;
     if (!matCache[key]) {
       const settings = Object.assign({ color, roughness: 0.9, metalness: 0 }, options);
-      if (kind) settings.map = texCache[kind] || (texCache[kind] = TEX[kind]());
+      if (kind) settings.map = getTex(kind);
       matCache[key] = new T.MeshStandardMaterial(settings);
     }
     return matCache[key];
@@ -811,5 +944,5 @@
     return g;
   }
 
-  window.Models = { material, plantTrees, grassTuft, village, paved, human, animate, shadowFigure, BUILDINGS };
+  window.Models = { material, tex: getTex, texBox, scaleUV, plantTrees, grassTuft, village, paved, human, animate, shadowFigure, BUILDINGS };
 })();

@@ -153,7 +153,7 @@
       if (standing) { stamina = Math.max(0, stamina - dt * 0.8); if (stamina <= 0) { standing = false; tiredT = 2; $('rStand').classList.remove('on'); Sfx.tired(); api.toast('Tenaga habis, duduk dulu.'); } }
       else stamina = Math.min(bs.stam, stamina + dt * 1.6);
       var sv = Math.abs(v), rate = (2.7 - Math.min(1.6, sv * 0.075)) * (0.35 + 0.65 * Math.min(1, sv / 3)) * (1 + (bs.brake - 11) * 0.01);
-      var dyaw = c.steer * rate * dt * (v < -0.1 ? -1 : 1);
+      var dyaw = -c.steer * rate * dt * (v < -0.1 ? -1 : 1);
       steerSm += (c.steer - steerSm) * Math.min(1, dt * 7);
       return { speed: v, dyaw: dyaw };
     }
@@ -177,10 +177,10 @@
       kickT = Math.max(0, kickT - dt);
       var tgt = (!grounded ? 0.3 : 0) + (kickT > 0 ? 0.5 * Math.sin(Math.min(1, kickT / 0.5) * Math.PI) : 0) + (standing && v > 6 && stamina > 0 ? 0.12 : 0);
       pitchK += (tgt - pitchK) * Math.min(1, dt * 9);
-      if (fpBike) fpBike.userData.inner.position.y = -0.4 * standK;
+      if (fpBike) { fpBike.userData.inner.position.y = -0.4 * standK; fpBike.visible = !tpv; }
       if (riding) {
         myRider.visible = myBike.visible = !!tpv;
-        if (tpv) B.ride(myRider, myBike, { x: p.x, y: p.y, z: p.z, yaw: yaw, v: v, stand: standing, pitch: pitchK, lean: -steerSm * clamp(Math.abs(v) * 0.03, 0, 0.32) }, dt);
+        if (tpv) B.ride(myRider, myBike, { x: p.x, y: p.y, z: p.z, yaw: yaw, v: v, stand: standing, pitch: pitchK, lean: steerSm * clamp(Math.abs(v) * 0.03, 0, 0.32) }, dt);
       } else {
         myRider.visible = false; myBike.visible = true;
         myBike.rotation.order = 'YXZ'; myBike.rotation.set(0, parked.yaw, 0); myBike.position.set(parked.x, api.height(parked.x, parked.z), parked.z);
@@ -299,9 +299,9 @@
         var sp = C.SPOTS[st.padInfo.spot];
         t = st.kind === 'solo' ? 'Drag ' + sp.name + ' (' + Math.round(sp.L) + ' m) mulai ' + st.padInfo.left + '... tetap di lingkaran' : 'Drag ' + sp.name + ' mulai ' + st.padInfo.left + ' dtk · ' + (st.padInfo.n || 1) + ' pemain · tetap di lingkaran';
       } else if (!riding) {
-        t = Math.hypot(p.x - parked.x, p.z - parked.z) <= 6 ? 'Sepeda di dekatmu · tekan NAIK' : 'Sepedamu ' + Math.round(Math.hypot(p.x - parked.x, p.z - parked.z)) + ' m dari sini';
+        t = '';
       } else {
-        var n = nearest(p); t = 'Spot drag terdekat: ' + n.s.name + ' ' + n.arrow + ' ' + Math.round(n.d) + ' m · ' + kmh + ' · 🪙 ' + B.state().coins + (standing ? ' · STANDING' : '');
+        t = '';
       }
       api.setInfo(t);
     }

@@ -12,7 +12,7 @@
   scene.background = new T.Color(0x8fd0ff);
   scene.fog = new T.Fog(0x8fd0ff, 60, 170);
   var camera = new T.PerspectiveCamera(60, 1, 0.5, 1000);
-  var hemi = new T.HemisphereLight(0xffffff, 0x4d7c3a, 0.85); scene.add(hemi);
+  var hemi = new T.HemisphereLight(0xe3f2ff, 0x5a7d3c, 0.85); scene.add(hemi);
   var torch = new T.PointLight(0xffd9a0, 0, 9, 2); scene.add(torch); // cahaya pantul kecil di sekitar pemain
   var fwdV = new T.Vector3();
   var beamLight = new T.SpotLight(0xfff1cf, 0, 55, 0.42, 0.55, 1.2); scene.add(beamLight); scene.add(beamLight.target); // senter first person
@@ -431,8 +431,8 @@
   /* ---- Grafik: Low / Medium / High ---- */
   var QUALITY = {
     low:    { ratio: 1,   shadow: 0,    sky: false, flare: false, plants: 0,    fog: 140, info: 'Paling ringan: tanpa bayangan dan efek.' },
-    medium: { ratio: 1.5, shadow: 1024, sky: true,  flare: false, plants: 800,  fog: 220, info: 'Bayangan, langit gradasi, matahari, awan, rumput.' },
-    high:   { ratio: 2,   shadow: 2048, sky: true,  flare: true,  plants: 3000, fog: 300, info: 'Bayangan halus, sunflare, rumput dan bunga lebat. Untuk HP kencang.' }
+    medium: { ratio: 1.5, shadow: 1024, sky: true,  flare: false, plants: 800,  fog: 220, info: 'Bayangan, langit gradasi, matahari, awan.' },
+    high:   { ratio: 2,   shadow: 2048, sky: true,  flare: true,  plants: 3000, fog: 300, info: 'Bayangan halus, sunflare, tekstur penuh. Untuk HP kencang.' }
   };
   var quality = 'medium', gfx;
   var sunView = new T.Vector3(0.35, 0.25, 0.9).normalize(); // arah matahari di langit
@@ -457,6 +457,12 @@
   sky.add(new T.Mesh(dome, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false })));
   var disc = new T.Mesh(new T.SphereGeometry(11, 16, 12), new T.MeshBasicMaterial({ color: 0xfff3b0, fog: false }));
   disc.position.copy(sunView).multiplyScalar(300); sky.add(disc);
+  (function () { // cahaya silau di sekitar matahari
+    var cv = document.createElement('canvas'); cv.width = cv.height = 128; var cx = cv.getContext('2d'), gr = cx.createRadialGradient(64, 64, 2, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,244,200,.9)'); gr.addColorStop(0.25, 'rgba(255,220,150,.35)'); gr.addColorStop(1, 'rgba(255,200,120,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
+    var gl = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), fog: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+    gl.position.copy(sunView).multiplyScalar(298); gl.scale.set(150, 150, 1); sky.add(gl);
+  })();
   var puff = new T.SphereGeometry(1, 7, 5), cloudMat = new T.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, opacity: 0.9 });
   for (var k = 0; k < 12; k++) {
     var ang = k * 0.55 + 0.9, cy = 55 + (k % 4) * 18;
@@ -497,8 +503,7 @@
     m.frustumCulled = false; m.receiveShadow = true; scene.add(m);
     return m;
   }
-  var grass = plants(Models.grassTuft(), 0x62a83a, 3000, 0.2);
-  var flowers = [0xf472b6, 0xfacc15, 0xffffff].map(function (col) { return plants(new T.SphereGeometry(0.13, 5, 4), col, 260, 0.25); });
+  var grass = { count: 0, visible: false }, flowers = []; // rumput & bunga dihapus (permintaan v22)
 
   function applyQuality(name) {
     quality = QUALITY[name] ? name : 'medium'; gfx = QUALITY[quality];
@@ -508,7 +513,8 @@
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     scene.traverse(function (o) { if (o.material) o.material.needsUpdate = true; });
     sky.visible = gfx.sky;
-    sun.color.set(gfx.sky ? 0xfff0d0 : 0xffffff); sun.intensity = gfx.sky ? 0.75 : 0.6;
+    sun.color.set(gfx.sky ? 0xfff0d0 : 0xffffff); sun.intensity = gfx.sky ? 0.95 : 0.6;
+    $('view').classList.toggle('fx', quality !== 'low'); $('vig2').classList.toggle('on', quality !== 'low');
     scene.fog.far = gfx.fog; scene.fog.color.set(gfx.sky ? 0xcfeaff : 0x8fd0ff);
     grass.count = gfx.plants; grass.visible = gfx.plants > 0;
     flowers.forEach(function (f) { f.visible = gfx.plants > 0; f.count = quality === 'high' ? 260 : 80; });
@@ -654,7 +660,7 @@
     eyeAdd += ((mode === 'match' ? story.eye() : 0) - eyeAdd) * Math.min(1, dt * 9);
     var tf = 62 + 22 * fxl; fovCur += (tf - fovCur) * Math.min(1, dt * 4);
     if (Math.abs(camera.fov - fovCur) > 0.05) { camera.fov = fovCur; camera.updateProjectionMatrix(); }
-    var rt = rd ? story.steer() * 0.07 * Math.min(1, Math.abs(story.speed()) / 8) : 0; rollCur += (rt - rollCur) * Math.min(1, dt * 6);
+    var rt = rd ? -story.steer() * 0.07 * Math.min(1, Math.abs(story.speed()) / 8) : 0; rollCur += (rt - rollCur) * Math.min(1, dt * 6);
     camera.up.set(Math.sin(rollCur) * Math.cos(camYaw), Math.cos(rollCur), -Math.sin(rollCur) * Math.sin(camYaw));
     var fx = Math.sin(camYaw) * cp, fz = Math.cos(camYaw) * cp, fy = -Math.sin(camPitch);
     if (!tpv) {

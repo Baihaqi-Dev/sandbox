@@ -5,12 +5,12 @@
   var RECT = 205; // dunia datar sampai sini
 
   var SPOT_DEF = [
-    { name: 'Jl. Utama', sx: 0, sz: -125, ex: 0, ez: 125 },
-    { name: 'Lingkar Utara', sx: -150, sz: -150, ex: 150, ez: -150 },
-    { name: 'Lingkar Selatan', sx: 150, sz: 150, ex: -150, ez: 150 },
-    { name: 'Lingkar Timur', sx: 125, sz: -150, ex: 125, ez: 150 },
-    { name: 'Lingkar Barat', sx: -125, sz: 150, ex: -125, ez: -150 },
-    { name: 'Marathon Utama', sx: 0, sz: 200, ex: 0, ez: -200 }
+    { name: 'Jl. Utama', sx: 0, sz: -115, ex: 0, ez: 115 },
+    { name: 'Lingkar Utara', sx: -112, sz: -150, ex: 112, ez: -150 },
+    { name: 'Lingkar Selatan', sx: 112, sz: 150, ex: -112, ez: 150 },
+    { name: 'Lingkar Timur', sx: 125, sz: -136, ex: 125, ez: 136 },
+    { name: 'Lingkar Barat', sx: -125, sz: 136, ex: -125, ez: -136 },
+    { name: 'Marathon Utama', sx: 0, sz: 192, ex: 0, ez: -192 }
   ];
   var SPOTS = SPOT_DEF.map(function (s, i) {
     var dx = s.ex - s.sx, dz = s.ez - s.sz, L = Math.sqrt(dx * dx + dz * dz);
@@ -97,14 +97,22 @@
       }
       for (var a = 0; a < sh; a++) for (var b = 0; b < sw; b++) { this._tri(rows[a][b], rows[a + 1][b], rows[a][b + 1]); this._tri(rows[a][b + 1], rows[a + 1][b], rows[a + 1][b + 1]); }
     };
-    Batch.prototype.flush = function () {
+    // UV miring (planar) dari posisi dunia agar tekstur tampak merata di semua sisi tanpa sambungan
+    function uvOf(P, sc) {
+      var uv = new Array(P.length / 3 * 2);
+      for (var i = 0, j = 0; i < P.length; i += 3, j += 2) { var x = P[i], y = P[i + 1], z = P[i + 2]; uv[j] = (x * 0.8 + z * 0.6) / sc; uv[j + 1] = (y * 0.9 + (x * 0.6 - z * 0.8) * 0.5) / sc; }
+      return uv;
+    }
+    Batch.prototype.flush = function (kind, scale) {
       if (!this.n) return;
-      var geom = new T.BufferGeometry();
+      var geom = new T.BufferGeometry(), M = window.Models, tx = M && kind ? M.tex(kind) : null;
+      if (tx) geom.setAttribute('uv', new T.Float32BufferAttribute(uvOf(this.P, scale || 4), 2));
       geom.setAttribute('position', new T.Float32BufferAttribute(this.P, 3));
       geom.setAttribute('normal', new T.Float32BufferAttribute(this.N, 3));
       geom.setAttribute('color', new T.Float32BufferAttribute(this.C, 3));
       geom.setIndex(this.I);
-      group.add(new T.Mesh(geom, new T.MeshLambertMaterial({ vertexColors: true })));
+      var mt = new T.MeshLambertMaterial({ vertexColors: true }); if (tx) mt.map = tx;
+      group.add(new T.Mesh(geom, mt));
       this.P = []; this.N = []; this.C = []; this.I = []; this.n = 0;
     };
     var roads = new Batch(), WALL = [0xf1e4c8, 0xe7d5b3, 0xd9e4ef, 0xf4d6d0, 0xdcefd8, 0xf3ecc4, 0xe9c9a8, 0xcfd8dc, 0xfde68a, 0xbfdbfe];
@@ -146,7 +154,10 @@
     // jalan blok (lebar 7) timur dan barat
     var STREETS = [-120, -72, -24, 24, 72, 120];
     [-1, 1].forEach(function (sd) { STREETS.forEach(function (z) { road(sd * 45, z, sd * 121, z, 7); }); });
-    roads.flush();
+    // zebra cross (bar memanjang searah lalu lintas)
+    function zebra(cx, cz, alongX) { for (var zi = -3; zi <= 3; zi++) { if (alongX) roads.box(cx, 0.07, cz + zi * 1.15, 3, 0.02, 0.6, 0xf5f5f5); else roads.box(cx + zi * 1.15, 0.07, cz, 0.6, 0.02, 3, 0xf5f5f5); } }
+    [-1, 1].forEach(function (s1) { [-1, 1].forEach(function (s2) { zebra(s1 * 100, s2 * 150, true); zebra(s1 * 125, s2 * 96, false); }); zebra(0, s1 * 165, false); });
+    roads.flush('asphalt2', 5);
 
     /* ---- bangunan ---- */
     var B = [new Batch(), new Batch()]; // satu per sisi (timur/barat) agar bisa dipotong kamera
@@ -209,7 +220,7 @@
           rumah(bt, cx, z0 + 29.35, 6.4, 7.3, -1);
           x += 6.5; col++;
         }
-        bt.flush();
+        bt.flush('plaster', 3.5);
       });
       // jalur tepi dekat jalan lingkar: ruko menghadap avenue
       [-1, 1].forEach(function (zs) {
@@ -263,17 +274,28 @@
 
     /* ---- lampu jalan & pohon pinggir jalan ---- */
     var L = new Batch();
-    function lamp(x, z) { L.cyl(x, 2.2, z, 0.07, 0.12, 4.4, 0x2f353d, 8); L.cyl(x, 0.12, z, 0.22, 0.26, 0.24, 0x2f353d, 8); var dir = x > 0 ? -1 : 1; L.cyl(x + dir * 0.45, 4.35, z, 0.05, 0.05, 0.9, 0x2f353d, 6, 'x'); L.sph(x + dir * 0.95, 4.28, z, 0.38, 0.14, 0.2, 0xfff2bf, 8, 4); solid(x, z, 0.3, 0.3, 4.4); }
-    function tree(x, z) { L.cyl(x, 1.0, z, 0.12, 0.2, 2, 0x6b4423, 7); L.sph(x, 3.2, z, 1.35, 1.1, 1.35, 0x2f7d32, 9, 6); L.sph(x + 0.55, 3.9, z - 0.3, 0.95, 0.8, 0.95, 0x3f9a3d, 8, 5); L.sph(x - 0.5, 3.6, z + 0.45, 0.9, 0.75, 0.9, 0x38893a, 8, 5); solid(x, z, 0.4, 0.4, 2); }
+    // jangan menaruh lampu/pohon di atas jalan, persimpangan, atau di dekat tiang gerbang balap
+    function onRoad(x, z) {
+      var ax = Math.abs(x), az = Math.abs(z);
+      if (Math.abs(az - 150) < 4.6 && ax < 207) return true;          // jalan lingkar melintang
+      if (Math.abs(ax - 125) < 4.6 && az < 207) return true;          // jalan lingkar membujur
+      if (ax < 6.9 && az < 207) return true;                          // jalan utama + desa
+      if (ax > 44 && ax < 122 && STREETS.some(function (s) { return Math.abs(z - s) < 3.7; })) return true; // jalan blok
+      return SPOTS.some(function (sp) { return [[sp.sx, sp.sz], [sp.ex, sp.ez]].some(function (e) { return Math.hypot(x - e[0], z - e[1]) < 8; }); });
+    }
+    function lamp0(x, z) { L.cyl(x, 2.2, z, 0.07, 0.12, 4.4, 0x2f353d, 8); L.cyl(x, 0.12, z, 0.22, 0.26, 0.24, 0x2f353d, 8); var dir = x > 0 ? -1 : 1; L.cyl(x + dir * 0.45, 4.35, z, 0.05, 0.05, 0.9, 0x2f353d, 6, 'x'); L.sph(x + dir * 0.95, 4.28, z, 0.38, 0.14, 0.2, 0xfff2bf, 8, 4); solid(x, z, 0.3, 0.3, 4.4); }
+    function lamp(x, z) { if (!onRoad(x, z)) lamp0(x, z); }
+    function tree0(x, z) { L.cyl(x, 1.0, z, 0.12, 0.2, 2, 0x6b4423, 7); L.sph(x, 3.2, z, 1.35, 1.1, 1.35, 0x2f7d32, 9, 6); L.sph(x + 0.55, 3.9, z - 0.3, 0.95, 0.8, 0.95, 0x3f9a3d, 8, 5); L.sph(x - 0.5, 3.6, z + 0.45, 0.9, 0.75, 0.9, 0x38893a, 8, 5); solid(x, z, 0.4, 0.4, 2); }
+    function tree(x, z) { if (!onRoad(x, z)) tree0(x, z); }
     for (var q = -190; q <= 190; q += 24) {
       if (q > 126 || q < -126) { lamp(-5.7, q); lamp(5.7, q); }
       [-1, 1].forEach(function (s) { lamp(q, s * 145); lamp(s * 120, q); });
     }
     for (var t = -195; t <= 195; t += 18) [-1, 1].forEach(function (s) { if (Math.abs(t) > 8) { tree(t, s * 155.5); tree(s * 130.5, t); } });
     [-1, 1].forEach(function (s) { for (var u = 140; u <= 200; u += 20) { tree(-s * 5.8, s * u); } });
-    L.flush();
+    L.flush('leaves', 2.5);
 
-    B.forEach(function (b) { b.flush(); }); O.forEach(function (b) { b.flush(); });
+    B.forEach(function (b) { b.flush('plaster', 3.5); }); O.forEach(function (b) { b.flush('concrete', 4); });
     signs.forEach(function (s) { label(s.t, s.w, 0.7, '#' + ('000000' + s.c.toString(16)).slice(-6), '#fff', s.x, s.y, s.z, s.ry); });
 
     /* ---- titik balap drag: gerbang start & finish ---- */
@@ -282,7 +304,7 @@
       [-1, 1].forEach(function (s) { bt.cyl(x + cs * s * 5.5, 3, z - sn * s * 5.5, 0.22, 0.28, 6, 0x2f353d, 10); });
       bt.box(x, 6.2, z, 11.6, 1.2, 0.4, 0x111827, yaw);
       for (var i = 0; i < 12; i++) for (var j = 0; j < 2; j++) bt.box(x + cs * (i - 5.5) * 0.9, 0.09, z - sn * (i - 5.5) * 0.9 + 0, 0.9, 0.02, 0.9, (i + j) % 2 ? 0x111111 : 0xffffff, yaw);
-      bt.flush();
+      bt.flush('brushed', 2);
       label(text, 10.8, 1.0, bg, '#fff', x - sn * 0.22, 6.2, z - cs * 0.22, yaw + Math.PI);
       label(text, 10.8, 1.0, bg, '#fff', x + sn * 0.22, 6.2, z + cs * 0.22, yaw);
     }

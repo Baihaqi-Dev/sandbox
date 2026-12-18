@@ -164,3 +164,8 @@ body.riding #joy,body.riding #jump,body.riding #btnRun,body.riding #btnMount{dis
 #speedfx{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;will-change:opacity,transform;
  background:repeating-conic-gradient(from 0deg at 50% 50%,#fff0 0deg 5deg,#ffffff38 5.5deg 6deg,#fff0 6.5deg 11deg);
  -webkit-mask:radial-gradient(circle at 50% 50%,transparent 38%,#000 85%);mask:radial-gradient(circle at 50% 50%,transparent 38%,#000 85%)}
+
+/* v22 grafik */
+#view.fx{filter:saturate(1.16) contrast(1.06) brightness(1.02)}
+#vig2{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at center,transparent 58%,rgba(0,0,20,.28) 100%);z-index:3}
+#vig2.on{opacity:1}

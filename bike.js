@@ -23,7 +23,7 @@
   // tampilan tiap tingkat
   var VIS = {
     fr: { c: [0x6b7280, 0x15803d, 0xb91c1c, 0x111827], th: [0.075, 0.066, 0.058, 0.052] },
-    tr: { t: [0.085, 0.075, 0.066, 0.056], c: [0x151515, 0x1f2937, 0x8b7355, 0x7f1d1d] },
+    tr: { t: [0.085, 0.075, 0.066, 0.056], c: [0x3a3a3a, 0x475569, 0xa4865f, 0xa93232] },
     rm: { c: [0xd1d5db, 0xfacc15, 0x38bdf8, 0xef4444], s: [0, 0, 1, 2] },
     st: { w: [0.78, 0.82, 0.92, 1.0], r: [0.22, 0.3, 0.27, 0.34], c: [0x111111, 0x374151, 0x9ca3af, 0x1d1d1d] },
     sd: { c: [0x1f2937, 0x7c2d12, 0x0ea5e9, 0x111111], w: [0.3, 0.3, 0.34, 0.22] },
@@ -98,33 +98,52 @@
   /* ---------- model 3D ---------- */
   var gcache = {}, mcache = {};
   function geo(key, fn) { return gcache[key] || (gcache[key] = fn()); }
-  function mat(T, c) { return mcache[c] || (mcache[c] = new T.MeshLambertMaterial({ color: c })); }
+  var KIND = { // sifat material tiap jenis tekstur
+    brushed: { roughness: 0.42, metalness: 0.3 }, flake: { roughness: 0.3, metalness: 0.25 }, carbon: { roughness: 0.28, metalness: 0.2 },
+    rubber: { roughness: 0.95, metalness: 0 }, leather: { roughness: 0.75, metalness: 0 }, knurl: { roughness: 0.6, metalness: 0.2 },
+    plate: { roughness: 0.5, metalness: 0.25 }, chainlink: { roughness: 0.4, metalness: 0.3 }
+  };
+  function mat(T, c, k) {
+    var M = window.Models, key = c + '|' + (k || '');
+    if (mcache[key]) return mcache[key];
+    var o;
+    if (M && k) {
+      o = Object.assign({}, KIND[k] || { roughness: 0.5, metalness: 0.2 });
+      if (/^gear/.test(k) || k === 'rotor' || k === 'spokes' || k === 'mag5') { o = { roughness: 0.4, metalness: 0.3, side: T.DoubleSide, alphaTest: 0.5 }; }
+      if (k === 'disc') o = { roughness: 0.4, metalness: 0.3, side: T.DoubleSide };
+      return (mcache[key] = M.material(c, k, o));
+    }
+    return (mcache[key] = new T.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.2 }));
+  }
+  function flatGeo(T) { return geo('disc', function () { var g = new T.CircleGeometry(1, 40); g.rotateY(Math.PI / 2); return g; }); }
   function build(T, b) {
     b = b || cur();
     var P = {}; IDS.forEach(function (c) { P[c] = (find(c, b.eq[c]) || PARTS[c][0]).tier; });
     var G = GEO, g = new T.Group(), R = G.R;
     var fcol = (b.paint !== null && b.paint !== undefined) ? b.paint : VIS.fr.c[P.fr];
     var th = VIS.fr.th[P.fr];
-    function box(p, w, h, d, c, x, y, z) { var m = new T.Mesh(geo('b' + w + '_' + h + '_' + d, function () { return new T.BoxGeometry(w, h, d); }), mat(T, c)); m.position.set(x, y, z); m.userData.noShadow = true; p.add(m); return m; }
-    function ball(p, r, c, x, y, z) { var m = new T.Mesh(geo('s' + r, function () { return new T.SphereGeometry(r, 8, 6); }), mat(T, c)); m.position.set(x, y, z); m.userData.noShadow = true; p.add(m); return m; }
-    function cyl(p, r, h, c, x, y, z, axis) { var m = new T.Mesh(geo('c' + r + '_' + h, function () { return new T.CylinderGeometry(r, r, h, 12); }), mat(T, c)); m.position.set(x, y, z); if (axis === 'x') m.rotation.z = Math.PI / 2; m.userData.noShadow = true; p.add(m); return m; }
-    function bar(p, a, e, t, c) { // batang dari titik a ke e
+    function box(p, w, h, d, c, x, y, z, k) { var m = new T.Mesh(geo('b' + w + '_' + h + '_' + d, function () { return new T.BoxGeometry(w, h, d); }), mat(T, c, k === undefined ? 'brushed' : k)); m.position.set(x, y, z); m.userData.noShadow = true; p.add(m); return m; }
+    function ball(p, r, c, x, y, z) { var m = new T.Mesh(geo('s' + r, function () { return new T.SphereGeometry(r, 12, 8); }), mat(T, c, 'brushed')); m.position.set(x, y, z); m.userData.noShadow = true; p.add(m); return m; }
+    function cyl(p, r, h, c, x, y, z, axis, k) { var m = new T.Mesh(geo('c' + r + '_' + h + (k || ''), function () { var g = new T.CylinderGeometry(r, r, h, 16); if (window.Models) window.Models.scaleUV(g, 2, Math.max(1, h / (r * 3))); return g; }), mat(T, c, k === undefined ? 'brushed' : k)); m.position.set(x, y, z); if (axis === 'x') m.rotation.z = Math.PI / 2; m.userData.noShadow = true; p.add(m); return m; }
+    function bar(p, a, e, t, c, k) { // batang dari titik a ke e
       var dx = e[0] - a[0], dy = e[1] - a[1], dz = e[2] - a[2], len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      var m = new T.Mesh(geo('r' + t + '_' + len.toFixed(2), function () { return new T.CylinderGeometry(t / 2, t / 2, len, 6); }), mat(T, c));
+      var m = new T.Mesh(geo('r' + t + '_' + len.toFixed(2) + (k || ''), function () { var g = new T.CylinderGeometry(t / 2, t / 2, len, 10); if (window.Models) window.Models.scaleUV(g, 1, Math.max(1, len / (Math.PI * t))); return g; }), mat(T, c, k === undefined ? 'brushed' : k));
       m.position.set((a[0] + e[0]) / 2, (a[1] + e[1]) / 2, (a[2] + e[2]) / 2);
       m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(dx / len, dy / len, dz / len));
       m.userData.noShadow = true; p.add(m); return m;
     }
+    function disc(p, r, c, k, x, y, z) { var m = new T.Mesh(flatGeo(T), mat(T, c, k)); m.scale.set(1, r, r); m.position.set(x, y, z); m.userData.noShadow = true; p.add(m); return m; }
+    var FK = P.fr === 3 ? 'carbon' : P.fr === 1 ? 'brushed' : 'flake';
     var tubeR = VIS.tr.t[P.tr], rimC = VIS.rm.c[P.rm], rimS = VIS.rm.s[P.rm], boltC = VIS.bt.c[P.bt];
     function wheel(z) {
       var w = new T.Group(); w.position.set(0, R, z);
-      var tyre = new T.Mesh(geo('tyre' + tubeR, function () { return new T.TorusGeometry(R - tubeR, tubeR, 6, 24); }), mat(T, VIS.tr.c[P.tr])); tyre.rotation.y = Math.PI / 2; tyre.userData.noShadow = true; w.add(tyre);
-      var rim = new T.Mesh(geo('rim' + tubeR, function () { return new T.TorusGeometry(R - tubeR * 2 + 0.01, 0.022, 6, 24); }), mat(T, rimC)); rim.rotation.y = Math.PI / 2; rim.userData.noShadow = true; w.add(rim);
+      var tyre = new T.Mesh(geo('tyre' + tubeR, function () { var tg = new T.TorusGeometry(R - tubeR, tubeR, 10, 40); if (window.Models) window.Models.scaleUV(tg, 36, 1); return tg; }), mat(T, VIS.tr.c[P.tr], 'rubber')); tyre.rotation.y = Math.PI / 2; tyre.userData.noShadow = true; w.add(tyre);
+      var rim = new T.Mesh(geo('rim' + tubeR, function () { var rg = new T.TorusGeometry(R - tubeR * 2 + 0.01, 0.024, 8, 40); if (window.Models) window.Models.scaleUV(rg, 30, 1); return rg; }), mat(T, rimC, 'brushed')); rim.rotation.y = Math.PI / 2; rim.userData.noShadow = true; w.add(rim);
       var rr = R - tubeR * 2;
-      if (rimS === 1) cyl(w, rr, 0.03, rimC, 0, 0, 0, 'x');
-      else if (rimS === 2) { for (var i = 0; i < 5; i++) { var sp = box(w, 0.04, rr * 2, 0.05, rimC, 0, 0, 0); sp.rotation.x = i * Math.PI / 5; } }
-      else { for (var j = 0; j < 4; j++) { var s2 = box(w, 0.012, rr * 2, 0.012, 0xcbd5e1, 0, 0, 0); s2.rotation.x = j * Math.PI / 4; } }
-      cyl(w, 0.05, 0.2, 0x6b7280, 0, 0, 0, 'x');
+      if (rimS === 1) { disc(w, rr, rimC, 'disc', 0, 0, 0); }
+      else if (rimS === 2) { disc(w, rr, rimC, 'mag5', 0, 0, 0); }
+      else { disc(w, rr, 0xe5e7eb, 'spokes', 0, 0, 0); }
+      cyl(w, 0.05, 0.2, 0x9ca3af, 0, 0, 0, 'x');
       [-0.1, 0.1].forEach(function (x) { ball(w, 0.034, boltC, x, 0, 0); });
       g.add(w); return w;
     }
@@ -132,12 +151,12 @@
     var fz = G.wb, rz = -G.wb;
     // rangka
     var HT0 = [0, 0.8, 0.5], HT1 = [0, 1.0, 0.46], BB = [0, G.bbY, G.bbZ], SEAT = [0, 0.98, -0.4];
-    bar(g, HT0, HT1, th * 1.4, fcol);
-    bar(g, [0, 0.97, 0.47], [0, 0.99, -0.38], th, fcol);
-    bar(g, [0, 0.86, 0.49], BB, th * 1.2, fcol);
-    bar(g, BB, SEAT, th, fcol);
-    [-1, 1].forEach(function (s) { bar(g, BB, [s * 0.07, R, rz], th * 0.7, fcol); bar(g, SEAT, [s * 0.07, R, rz], th * 0.6, fcol); });
-    [[0, 1.0, 0.46], [0, 0.97, -0.38], BB, [0, 0.8, 0.5]].forEach(function (j) { ball(g, th * 0.95, fcol, j[0], j[1], j[2]); });
+    bar(g, HT0, HT1, th * 1.4, fcol, FK);
+    bar(g, [0, 0.97, 0.47], [0, 0.99, -0.38], th, fcol, FK);
+    bar(g, [0, 0.86, 0.49], BB, th * 1.2, fcol, FK);
+    bar(g, BB, SEAT, th, fcol, FK);
+    [-1, 1].forEach(function (s) { bar(g, BB, [s * 0.07, R, rz], th * 0.7, fcol, FK); bar(g, SEAT, [s * 0.07, R, rz], th * 0.6, fcol, FK); });
+    [[0, 1.0, 0.46], [0, 0.97, -0.38], BB, [0, 0.8, 0.5]].forEach(function (j) { var jb = ball(g, th * 0.95, fcol, j[0], j[1], j[2]); jb.material = mat(T, fcol, FK); });
     // garpu
     var fkc = VIS.fk.c[P.fk];
     [-1, 1].forEach(function (s) { bar(g, [s * 0.05, 0.84, 0.5], [s * 0.07, R, fz], 0.05, fkc); });
@@ -149,7 +168,7 @@
     ball(g, 0.035, boltC, 0, 1.18, 0.5);
     [-1, 1].forEach(function (s) {
       bar(g, [s * 0.06, 1.14, 0.5], [s * sw / 2, gy, G.gripZ], 0.04, stc);
-      cyl(g, 0.04, 0.2, 0x151515, s * (sw / 2 + 0.03), gy, G.gripZ, 'x');
+      cyl(g, 0.04, 0.2, 0x555555, s * (sw / 2 + 0.03), gy, G.gripZ, 'x', 'knurl');
     });
     bar(g, [-sw / 2 + 0.02, gy - 0.12, G.gripZ + 0.01], [sw / 2 - 0.02, gy - 0.12, G.gripZ + 0.01], 0.03, stc); // palang BMX
     // rem: tuas + cakram/kaliper
@@ -158,32 +177,32 @@
     bar(g, [sw / 2 - 0.12, gy, G.gripZ], [0.05, 1.0, -0.4], 0.01, 0x111111);
     if (brk === 0) { [-1, 1].forEach(function (s) { box(g, 0.03, 0.04, 0.06, 0x111111, s * 0.06, R * 2 - 0.06, rz); }); }
     else if (brk === 1) { [-1, 1].forEach(function (s) { box(g, 0.025, 0.14, 0.04, 0x9ca3af, s * 0.065, R * 2 - 0.1, rz + 0.04); }); box(g, 0.14, 0.03, 0.04, 0x9ca3af, 0, R * 2 - 0.02, rz + 0.04); }
-    else { var dr = brk === 3 ? 0.17 : 0.13; cyl(g.userData.w2, dr, 0.015, 0xcbd5e1, -0.1, 0, 0, 'x'); box(g, 0.04, 0.08, 0.06, brk === 3 ? 0xef4444 : 0x374151, -0.1, R + dr - 0.02, rz - 0.03); }
+    else { var dr = brk === 3 ? 0.17 : 0.13; disc(g.userData.w2, dr, 0xcbd5e1, 'rotor', -0.1, 0, 0); box(g, 0.04, 0.08, 0.06, brk === 3 ? 0xef4444 : 0x374151, -0.1, R + dr - 0.02, rz - 0.03); }
     // seatpost + sadel
     var spc = VIS.sp.c[P.sp], sdc = VIS.sd.c[P.sd], sdw = VIS.sd.w[P.sd];
     bar(g, SEAT, [0, 1.04, -0.43], 0.05, spc);
-    var sad = new T.Mesh(geo('sad', function () { return new T.SphereGeometry(1, 10, 6); }), mat(T, sdc)); sad.scale.set(sdw / 2, 0.055, 0.2); sad.position.set(0, 1.07, -0.5); sad.userData.noShadow = true; g.add(sad);
-    var nose = new T.Mesh(geo('sad', function () { return new T.SphereGeometry(1, 10, 6); }), mat(T, sdc)); nose.scale.set(sdw * 0.3, 0.045, 0.16); nose.position.set(0, 1.065, -0.3); nose.userData.noShadow = true; g.add(nose);
+    var sad = new T.Mesh(geo('sad', function () { return new T.SphereGeometry(1, 16, 10); }), mat(T, sdc, 'leather')); sad.scale.set(sdw / 2, 0.055, 0.2); sad.position.set(0, 1.07, -0.5); sad.userData.noShadow = true; g.add(sad);
+    var nose = new T.Mesh(geo('sad', function () { return new T.SphereGeometry(1, 16, 10); }), mat(T, sdc, 'leather')); nose.scale.set(sdw * 0.3, 0.045, 0.16); nose.position.set(0, 1.065, -0.3); nose.userData.noShadow = true; g.add(nose);
     ball(g, 0.03, boltC, 0, 1.0, -0.41);
     // gir, rantai, pedal
     var crank = new T.Group(); crank.position.set(0, G.bbY, G.bbZ); g.add(crank);
     var gfR = VIS.gf.r[P.gf], gbR = VIS.gb.r[P.gb], chc = VIS.ch.c[P.ch];
-    cyl(crank, gfR, 0.025, VIS.gf.c[P.gf], 0.09, 0, 0, 'x');
-    cyl(g.userData.w2, gbR, 0.025, VIS.gb.c[P.gb], 0.09, 0, 0, 'x');
+    disc(crank, gfR, VIS.gf.c[P.gf], 'gear' + [25, 28, 32, 36][P.gf], 0.09, 0, 0);
+    disc(g.userData.w2, gbR, VIS.gb.c[P.gb], 'gear' + [16, 14, 12, 11][P.gb], 0.09, 0, 0);
     var C = G.crank, pc = VIS.pd.c[P.pd];
     bar(crank, [-0.1, 0, 0], [-0.1, -C, 0], 0.045, 0x6b7280); bar(crank, [0.1, 0, 0], [0.1, C, 0], 0.045, 0x6b7280);
     ball(crank, 0.04, boltC, 0.13, 0, 0);
-    g.userData.pedL = box(crank, 0.14, 0.03, 0.12, pc, -0.18, -C, 0);
-    g.userData.pedR = box(crank, 0.14, 0.03, 0.12, pc, 0.18, C, 0);
-    bar(g, [0.09, G.bbY + gfR, G.bbZ], [0.09, R + gbR, rz], 0.015, chc);
-    bar(g, [0.09, G.bbY - gfR, G.bbZ], [0.09, R - gbR, rz], 0.015, chc);
+    g.userData.pedL = box(crank, 0.14, 0.03, 0.12, pc, -0.18, -C, 0, 'plate');
+    g.userData.pedR = box(crank, 0.14, 0.03, 0.12, pc, 0.18, C, 0, 'plate');
+    bar(g, [0.09, G.bbY + gfR, G.bbZ], [0.09, R + gbR, rz], 0.02, chc, 'chainlink');
+    bar(g, [0.09, G.bbY - gfR, G.bbZ], [0.09, R - gbR, rz], 0.02, chc, 'chainlink');
     g.userData.crank = crank; g.userData.grip = { x: sw / 2, y: gy, z: G.gripZ }; g.userData.R = R;
     return g;
   }
   // setang yang tampak dari kamera orang pertama
   function fp(T) {
     var g = new T.Group(), inner = new T.Group(); g.add(inner);
-    function m(geo, c, x, y, z, rx, rz) { var o = new T.Mesh(geo, new T.MeshLambertMaterial({ color: c })); o.position.set(x, y, z); if (rx) o.rotation.x = rx; if (rz) o.rotation.z = rz; o.frustumCulled = false; o.renderOrder = 5; inner.add(o); return o; }
+    function m(geo, c, x, y, z, rx, rz) { var o = new T.Mesh(geo, new T.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.15 })); o.position.set(x, y, z); if (rx) o.rotation.x = rx; if (rz) o.rotation.z = rz; o.frustumCulled = false; o.renderOrder = 5; inner.add(o); return o; }
     m(new T.CylinderGeometry(0.022, 0.022, 0.9, 8), 0x111111, 0, -0.55, -0.9, 0, Math.PI / 2);
     m(new T.CylinderGeometry(0.018, 0.018, 0.8, 8), 0x111111, 0, -0.68, -0.9, 0, Math.PI / 2);
     [-0.45, 0.45].forEach(function (x) {
